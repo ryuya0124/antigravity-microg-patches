@@ -1,21 +1,29 @@
 package app.antigravitypatch;
 
 import android.accounts.AccountManager;
+import android.accounts.AccountManagerCallback;
+import android.accounts.AccountManagerFuture;
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import java.util.Collections;
-import java.util.List;
+import android.os.Bundle;
+import android.os.Handler;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
-/** The launcher and the account reader must not start a sign-in flow on their own. */
+/** アカウントの選択結果を、元の追加処理が受け取る形式で一度だけ返す。 */
 public final class Accounts {
     static final String TYPE = "app.revanced";
     static final String SERVICE = "app.revanced.android.gms";
-    private static volatile Context application;
+    private static final AtomicReference<AccountManagerCallback<Bundle>> pending = new AtomicReference<>();
+    private static volatile Handler mainHandler;
+
+    private Accounts() {}
 
     public static void initialize(Context context) {
-        application = context.getApplicationContext();
+        mainHandler = new Handler(context.getMainLooper());
     }
 
     static boolean available(Context context) {
@@ -26,27 +34,41 @@ public final class Accounts {
         }
     }
 
-    // null delegates to the real account reader. A visible Android account alone
-    // does not mean the GoogleAuth account service is available.
-    public static List<?> signedOut() {
-        Context c = application;
-        if (c == null) return null;
+    public static void choose(Activity parent, AccountManagerCallback<Bundle> callback) {
+        if (parent == null || parent.isFinishing() || parent.isDestroyed()) return;
+        if (mainHandler == null) initialize(parent);
+        pending.set(callback);
         try {
-            if (available(c) && AccountManager.get(c).getAccountsByType(TYPE).length > 0) {
-                for (String prefix : new String[]{SERVICE, "com.google.android.gms"}) {
-                    Intent service = new Intent(prefix + ".auth.aang.events.services.START").setPackage(SERVICE);
-                    if (c.getPackageManager().resolveService(service, 0) != null) return null;
-                }
-            }
-        } catch (SecurityException unavailable) {
-            // The user can retry manually after changing system settings.
+            parent.startActivity(new Intent(parent, Picker.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP));
+        } catch (ActivityNotFoundException | SecurityException unavailable) {
+            pending.compareAndSet(callback, null);
         }
-        return Collections.emptyList();
     }
 
-    public static void choose(Activity parent) {
-        if (parent != null && !parent.isFinishing() && !parent.isDestroyed()) {
-            parent.startActivity(new Intent(parent, Picker.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP));
+    static void clearPendingCallback() {
+        pending.set(null);
+    }
+
+    static void deliverChoice(String accountName, String accountType) {
+        AccountManagerCallback<Bundle> callback = pending.getAndSet(null);
+        if (callback == null) return;
+        Bundle result = new Bundle();
+        result.putString(AccountManager.KEY_ACCOUNT_NAME, accountName);
+        result.putString(AccountManager.KEY_ACCOUNT_TYPE, accountType);
+        mainHandler.post(() -> callback.run(new CompletedChoice(result)));
+    }
+
+    private static final class CompletedChoice implements AccountManagerFuture<Bundle> {
+        private final Bundle result;
+
+        CompletedChoice(Bundle result) {
+            this.result = result;
         }
+
+        @Override public boolean cancel(boolean mayInterruptIfRunning) { return false; }
+        @Override public boolean isCancelled() { return false; }
+        @Override public boolean isDone() { return true; }
+        @Override public Bundle getResult() { return result; }
+        @Override public Bundle getResult(long timeout, TimeUnit unit) { return result; }
     }
 }

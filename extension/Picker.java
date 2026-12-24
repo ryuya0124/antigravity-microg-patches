@@ -1,6 +1,5 @@
 package app.antigravitypatch;
 
-import android.accounts.Account;
 import android.accounts.AccountManager;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
@@ -8,24 +7,25 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.widget.Toast;
 
-/** Private activity so the host needs no request-code or result-handler changes. */
+/** 本体の結果処理とリクエスト番号を共有しない、非公開の選択画面。 */
 public final class Picker extends Activity {
     private static final int CHOOSE = 1;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        // The framework restores outstanding child results after configuration changes.
+        // 画面回転後はシステムが選択結果を引き継ぐ。
         if (state != null) return;
         if (!Accounts.available(this)) {
-            done("microG RE をインストールして有効にしてください。", "Install and enable microG RE.");
+            fail("microG RE をインストールして有効にしてください。", "Install and enable microG RE.");
             return;
         }
         try {
+            // 種別を一つに限定すると、対象が 0 件のときは Android が直接追加画面を開く。
             Intent picker = AccountManager.newChooseAccountIntent(null, null,
                     new String[]{Accounts.TYPE}, null, null, null, null);
             startActivityForResult(picker, CHOOSE);
         } catch (ActivityNotFoundException | SecurityException unavailable) {
-            done("アカウント選択画面を開けません。", "Could not open the account chooser.");
+            fail("アカウント選択画面を開けません。", "Could not open the account chooser.");
         }
     }
 
@@ -33,28 +33,23 @@ public final class Picker extends Activity {
         super.onActivityResult(request, result, data);
         if (request != CHOOSE) return;
         if (result != RESULT_OK || data == null) {
+            Accounts.clearPendingCallback();
             finish();
             return;
         }
         String name = data.getStringExtra(AccountManager.KEY_ACCOUNT_NAME);
-        if (name != null && Accounts.TYPE.equals(data.getStringExtra(AccountManager.KEY_ACCOUNT_TYPE))) {
-            try {
-                for (Account account : AccountManager.get(this).getAccountsByType(Accounts.TYPE)) {
-                    if (name.equals(account.name)) {
-                        done("アカウントを選択しました。Antigravity は未ログインです。",
-                             "Account selected. Antigravity is still signed out.");
-                        return;
-                    }
-                }
-            } catch (SecurityException denied) {
-                // Do not restart account creation if visibility was denied.
-            }
+        if (name != null && !name.isEmpty() && Accounts.TYPE.equals(data.getStringExtra(AccountManager.KEY_ACCOUNT_TYPE))) {
+            Accounts.initialize(this);
+            Accounts.deliverChoice(name, Accounts.TYPE);
+            finish();
+            return;
         }
-        done("アカウントを確認できません。もう一度選択してください。",
+        fail("アカウントを確認できません。もう一度選択してください。",
              "Account unavailable. Please select it again.");
     }
 
-    private void done(String ja, String en) {
+    private void fail(String ja, String en) {
+        Accounts.clearPendingCallback();
         boolean japanese = "ja".equals(getResources().getConfiguration().getLocales().get(0).getLanguage());
         Toast.makeText(this, japanese ? ja : en, Toast.LENGTH_LONG).show();
         finish();

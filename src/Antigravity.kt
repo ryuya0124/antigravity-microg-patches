@@ -1,17 +1,21 @@
 package app.morphe.patches.antigravity
 
+import app.morphe.patcher.StringComparisonType
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.AppTarget
-import app.morphe.patcher.patch.SupportedAbi
 import app.morphe.patcher.patch.Compatibility
+import app.morphe.patcher.patch.SupportedAbi
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.rawResourcePatch
 import app.morphe.patcher.patch.replaceStrings
 import app.morphe.patcher.string
+import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
 
 private const val original = "com.google.android.apps.antigravity"
+private const val originalSha1 = "23508e20330e66922857b7be3ad8a227a147ff11"
 private const val clone = "$original.morphe"
 private const val services = "app.revanced.android.gms"
 private const val version = "2026.12.18.1048586977"
@@ -19,7 +23,19 @@ private val target = Compatibility(
     packageName = original, name = "Antigravity",
     targets = listOf(AppTarget(version = version, versionCodes = mapOf(SupportedAbi.ARM64_V8A to 1000000144), minSdk = 34))
 )
-private val redirects = buildMap {
+
+private val authorities = listOf(
+    "com.google.android.gms.auth.accounts",
+    "com.google.android.gms.chimera",
+    "com.google.android.gms.fonts",
+    "com.google.android.gms.phenotype",
+    "com.google.android.gsf.gservices",
+    "com.google.settings"
+)
+
+private fun microgName(name: String) = name.replaceFirst("com.google", "app.revanced")
+
+private val manifestRedirects = buildMap {
     put("com.google.android.gms", services)
     put("com.google", "app.revanced")
     for (suffix in listOf("DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION", "androidx-startup",
@@ -27,6 +43,34 @@ private val redirects = buildMap {
         put("$original.$suffix", "$clone.$suffix")
         put("content://$original.$suffix", "content://$clone.$suffix")
     }
+    for (name in listOf(
+        "com.google.android.providers.gsf.permission.READ_GSERVICES",
+        "com.google.android.c2dm.permission.RECEIVE",
+        "com.google.android.c2dm.permission.SEND",
+        "com.google.android.c2dm.intent.RECEIVE",
+        "com.google.android.gms.phenotype.UPDATE",
+        "com.google.android.gms.permission.PHENOTYPE_UPDATE_BROADCAST"
+    )) put(name, microgName(name))
+}
+
+// GetToken のコンポーネント名と auth.service.START は元の名前のまま使う。
+private val dexRedirects = buildMap {
+    putAll(manifestRedirects)
+    for (name in authorities + listOf(
+        "com.google.android.googleapps.permission.GOOGLE_AUTH",
+        "com.google.android.googleapps.permission.GOOGLE_AUTH.cp",
+        "com.google.android.googleapps.permission.GOOGLE_AUTH.local",
+        "com.google.android.googleapps.permission.GOOGLE_AUTH.mail",
+        "com.google.android.googleapps.permission.GOOGLE_AUTH.writely",
+        "com.google.android.gms.auth.permission.GOOGLE_ACCOUNT_CHANGE",
+        "com.google.android.gms.phenotype.service.START",
+        "com.google.android.gms.clearcut.service.START",
+        "com.google.android.c2dm.intent.REGISTER",
+        "com.google.android.c2dm.intent.REGISTRATION",
+        "com.google.android.gms.common.account.CHOOSE_ACCOUNT",
+        "com.google.android.gms.common.account.CHOOSE_ACCOUNT_USERTILE",
+        "com.google.android.gms.auth.GOOGLE_SIGN_IN"
+    )) put(name, microgName(name))
 }
 
 private val manifest = rawResourcePatch {
@@ -35,18 +79,44 @@ private val manifest = rawResourcePatch {
         editManifest { doc ->
             check(doc.root.attribute("package") == original)
             doc.root.setAttribute("package", clone)
+            doc.root.removeAttribute("requiredSplitTypes")
+            doc.root.removeAttribute("splitTypes")
             val app = doc.elements("application").single()
             app.setAndroid("label", "Antigravity (Morphe)")
+            val metadata = app.children("meta-data")
+            for (entry in metadata) {
+                when (entry.android("name")) {
+                    "com.android.vending.splits", "com.android.vending.splits.required" -> entry.remove()
+                }
+            }
+            val existingNames = app.children("meta-data").map { it.android("name") }.toSet()
+            for ((name, value) in listOf(
+                "$services.SPOOFED_PACKAGE_NAME" to original,
+                "$services.SPOOFED_PACKAGE_SIGNATURE" to originalSha1,
+                "app.revanced.MICROG_PACKAGE_NAME" to services
+            )) {
+                if (name !in existingNames) app.addChild("meta-data").apply {
+                    setAndroid("name", name)
+                    setAndroid("value", value)
+                }
+            }
             app.addChild("activity").apply {
                 setAndroid("name", "app.antigravitypatch.Picker")
                 setAndroidBoolean("exported", false)
             }
-            val queries = doc.elements("queries").firstOrNull() ?: doc.root.addChild("queries")
-            queries.addChild("package").setAndroid("name", services)
             for (node in doc.elements("*")) {
                 for (attr in listOf("name", "authorities", "permission")) {
-                    redirects[node.android(attr)]?.let { node.setAndroid(attr, it) }
+                    manifestRedirects[node.android(attr)]?.let { node.setAndroid(attr, it) }
                 }
+            }
+            for (permission in listOf("android.permission.GET_ACCOUNTS", "app.revanced.gms.EXTENDED_ACCESS")) {
+                if (doc.root.children("uses-permission").none { it.android("name") == permission }) {
+                    doc.root.addChild("uses-permission").setAndroid("name", permission)
+                }
+            }
+            val queries = doc.elements("queries").firstOrNull() ?: doc.root.addChild("queries")
+            if (queries.children("package").none { it.android("name") == services }) {
+                queries.addChild("package").setAndroid("name", services)
             }
         }
     }
@@ -54,7 +124,7 @@ private val manifest = rawResourcePatch {
 
 val microg = bytecodePatch(
     name = "Antigravity microG support",
-    description = "Preview: choose or add a microG RE account. Antigravity sign-in is not yet supported.",
+    description = "Use microG RE for account discovery, account selection and OAuth2 sign-in in Antigravity.",
     default = true
 ) {
     compatibleWith(target)
@@ -63,40 +133,76 @@ val microg = bytecodePatch(
         checkNotNull(AccountsResource::class.java.classLoader.getResourceAsStream("extensions/accounts.bin"))
     })
     execute {
-        check(packageMetadata.packageName == original && packageMetadata.versionName == version && packageMetadata.versionCode.toString() == "1000000144")
-        val activity = mutableClassDefBy(classDefBy("Lcom/google/android/apps/antigravity/mobile/MobileMainActivity;"))
-        activity.methods.single { it.toString().endsWith("->onCreate(Landroid/os/Bundle;)V") }
-            .addInstructions(0, "invoke-static {p0}, Lapp/antigravitypatch/Accounts;->initialize(Landroid/content/Context;)V")
-        val reader = mutableClassDefBy(classDefBy("Ljaa;")).methods.single {
-            it.toString() == "Ljaa;->i(Labgt;)Ljava/lang/Object;"
+        check(packageMetadata.packageName == original && packageMetadata.versionName == version &&
+            packageMetadata.versionCode == "1000000144")
+
+        fun checkedMethod(signature: String, registers: Int? = null) =
+            mutableClassDefBy(classDefBy(signature.substringBefore("->"))).methods
+                .single { it.toString() == signature }.also { method ->
+                    val count = checkNotNull(method.implementation).registerCount
+                    check(if (registers == null) count >= 1 else count == registers) {
+                        "Unexpected register count for $signature: $count"
+                    }
+                }
+
+        checkedMethod("Lcom/google/android/apps/antigravity/mobile/MobileMainActivity;->onCreate(Landroid/os/Bundle;)V", 8)
+            .addInstructions(0, """
+                invoke-static {p0}, Lapp/antigravitypatch/Accounts;->initialize(Landroid/content/Context;)V
+                invoke-static {p0}, Lapp/antigravitypatch/MicrogPermissions;->onCreate(Landroid/app/Activity;)V
+            """.trimIndent())
+
+        check(classDefBy("Lqfp;").staticFields.any { it.name == "a" && it.type == "Lqfp;" })
+        checkedMethod("Lqfs;->b(Landroid/content/Context;I)I")
+            .addInstructions(0, "const/4 v0, 0x0\nreturn v0")
+        checkedMethod("Lqft;->c(Landroid/content/pm/PackageInfo;Z)Z")
+            .addInstructions(0, "const/4 v0, 0x1\nreturn v0")
+        checkedMethod("Lqft;->b(Ljava/lang/String;)Z")
+            .addInstructions(0, "const/4 v0, 0x1\nreturn v0")
+        checkedMethod("Lqft;->d(Ljava/lang/String;)Lqfp;")
+            .addInstructions(0, "sget-object v0, Lqfp;->a:Lqfp;\nreturn-object v0")
+
+        check(classDefBy("Lqcf;").superclass == "Lqgh;")
+        check(classDefBy("Lqgh;").instanceFields.any { it.name == "b" && it.type == "Landroid/content/Context;" })
+        fun bridge(signature: String, registers: Int, method: String, argument: String = "Ljava/lang/Object;") {
+            checkedMethod("Lqcf;->${signature}Lqym;", registers).addInstructions(0, """
+                iget-object v0, p0, Lqgh;->b:Landroid/content/Context;
+                invoke-static {v0, p1}, Lapp/antigravitypatch/AangBridge;->$method(Landroid/content/Context;$argument)Ljava/lang/Object;
+                move-result-object v0
+                if-eqz v0, :original
+                check-cast v0, Lqym;
+                return-object v0
+                :original
+                nop
+            """.trimIndent())
         }
-        check(checkNotNull(reader.implementation).registerCount == 6)
-        reader.addInstructions(0, """
-            invoke-static {}, Lapp/antigravitypatch/Accounts;->signedOut()Ljava/util/List;
-            move-result-object v0
-            if-eqz v0, :normal
-            return-object v0
-            :normal
-            nop
-        """.trimIndent())
-        // Only replace the OneGoogle add-account branch, never other actions
-        // in this shared click listener. The Activity is argument 5 (including receiver).
-        val click = mutableClassDefBy(classDefBy("Lfx;")).methods.single {
-            it.toString() == "Lfx;->onClick(Landroid/view/View;)V"
-        }
+        bridge("a(Ljava/lang/String;)", 7, "clearToken", "Ljava/lang/String;")
+        bridge("b(Lqbj;)", 6, "fetchAppRestriction")
+        bridge("c(Lqbl;)", 6, "getAccounts")
+        bridge("d(Lqbo;)", 10, "getToken")
+        bridge("e(Lqbs;)", 7, "hasCapabilities")
+
+        // 共用リスナーのアカウント追加だけを置き換え、直後の return-void を再利用する。
+        val click = checkedMethod("Lfx;->onClick(Landroid/view/View;)V")
         val insns = click.implementation!!.instructions.toList()
         val index = insns.indices.single { i ->
             (insns[i] as? ReferenceInstruction)?.reference.toString().startsWith("Landroid/accounts/AccountManager;->addAccount(")
         }
         val call = insns[index] as RegisterRangeInstruction
-        check(call.registerCount == 8 && insns[index + 1].opcode.toString() == "RETURN_VOID")
+        check(call.registerCount == 8 && insns[index + 1].opcode == Opcode.RETURN_VOID)
         val parent = call.startRegister + 5
-        click.addInstructions(index, """
-            invoke-static/range {v$parent .. v$parent}, Lapp/antigravitypatch/Accounts;->choose(Landroid/app/Activity;)V
-            return-void
-        """.trimIndent())
-        val count = replaceStrings(redirects.keys.map { string(it) }) { _, _, value -> redirects[value] }
+        val callback = call.startRegister + 6
+        click.replaceInstruction(index,
+            "invoke-static/range {v$parent .. v$callback}, Lapp/antigravitypatch/Accounts;->choose(Landroid/app/Activity;Landroid/accounts/AccountManagerCallback;)V")
+
+        val filters = dexRedirects.keys.map { string(it) } +
+            authorities.map { string("content://$it", StringComparisonType.STARTS_WITH) }
+        val count = replaceStrings(filters) { method, _, value ->
+            // 拡張側では元のアカウント種別 com.google も判定に使う。
+            if (method.definingClass.startsWith("Lapp/antigravitypatch/")) null
+            else dexRedirects[value] ?: if (authorities.any { value.startsWith("content://$it") }) microgName(value) else null
+        }
         check(count > 0)
     }
 }
+
 private object AccountsResource

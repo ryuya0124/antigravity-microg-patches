@@ -9,9 +9,23 @@ Use a clean arm64 AOSP emulator with microG RE 7.6.2 installed and no accounts. 
 
 ## What the patch changes
 
-The reader at `Ljaa;->i(Labgt;)Ljava/lang/Object;` calls GoogleAuth. The clone stays on the welcome screen if it cannot see a microG account or resolve an Aang account service in microG RE. If both checks pass it leaves the original reader in control. Resolving a service does not prove authorization will succeed.
+- **Manifest & spoofing metadata**: Renames the package and raw resource table to `com.google.android.apps.antigravity.morphe`, removes split-APK restrictions, declares `GET_ACCOUNTS` and `app.revanced.gms.EXTENDED_ACCESS`, adds `<queries>` for `app.revanced.android.gms`, and adds microG RE's `SPOOFED_PACKAGE_NAME` (`com.google.android.apps.antigravity`) and `SPOOFED_PACKAGE_SIGNATURE` (official SHA-1 `23508e20330e66922857b7be3ad8a227a147ff11`).
+- **GMS signature & availability bypass**: Short-circuits `Lqfs;->b(Landroid/content/Context;I)I` to `0` (`SUCCESS`), `Lqft;->b(Ljava/lang/String;)Z` and `Lqft;->c(Landroid/content/pm/PackageInfo;Z)Z` to `true`, and `Lqft;->d(Ljava/lang/String;)Lqfp;` to `Lqfp;->a`. Also redirects GMS package, authority, permission, and namespaced service strings to `app.revanced.*` while preserving `com.google.android.gms.auth.GetToken` and `com.google.android.gms.auth.service.START`.
+- **GoogleAuth Aang bridge (`extension/AangBridge.java`)**: Hooks all five methods of `Lqcf;` (`clearToken`, `fetchAppRestriction`, `getAccounts`, `getToken`, `hasCapabilities`) and bridges them asynchronously to stock microG RE's `AccountContentProvider` (`app.revanced.android.gms.auth.accounts`) and `IAuthManagerService` (`app.revanced.android.gms` / `com.google.android.gms.auth.GetToken`). No microG fork is required.
+- **Permissions & account picker (`extension/MicrogPermissions.java`, `extension/Accounts.java`, `extension/Picker.java`)**: Prompts once for `GET_ACCOUNTS` and `app.revanced.gms.EXTENDED_ACCESS` on first launch when microG RE is enabled. The OneGoogle click handler at `Lfx;->onClick(Landroid/view/View;)V` routes its `AccountManager.addAccount` branch through the private `Picker` activity and forwards the selected account back to OneGoogle's original `AccountManagerCallback`. Recheck all descriptors and register counts with `scripts/discover-hooks.sh` when targeting new app versions.
 
-The OneGoogle click handler at `Lfx;->onClick(Landroid/view/View;)V` has a single AccountManager.addAccount call immediately before a return. The patch routes that branch through a private activity and Android's account chooser. Recheck both descriptors, the Activity argument, and the return when targeting new versions. The chooser is started only by a tap. Returning a selected account grants visibility only. The extension does not store names, request OAuth scopes or create a session.
+## v0.1.0-dev.3
+
+Android 14 arm64 AOSP (existing `AGFork34` AVD with stock `com.google.android.gms` / `com.android.vending` disabled so only stock microG RE 7.6.3-dev.6 was active), 2026-12-24. No accounts were added on the emulator.
+
+| Condition | Observation |
+| --- | --- |
+| Cold launch before granting permissions | First-launch `Account access for Antigravity` permission dialog appeared. `SpoofUtils` logged package spoofing to `com.google.android.apps.antigravity` and SHA-1 `23508e20330e66922857b7be3ad8a227a147ff11`. No crash and no `SERVICE_INVALID`. |
+| Relaunch after granting `GET_ACCOUNTS` and `EXTENDED_ACCESS` | `GmsAuthProvider` access succeeded with no `Not granting extended access` warning, no `GoogleAuthUtil` error, and no `SERVICE_INVALID`. Welcome screen (`Tell Antigravity what to build.` / `Sign In`) rendered cleanly. |
+| Tap `Sign In` | Transitioned cleanly to `app.revanced.android.gms/org.microg.gms.auth.login.LoginActivity` (`Add Account`). Crash buffer remained empty. |
+| DexKit 2.3.1 hook discovery (`scripts/discover-hooks.sh local/input.apk`) | All 9 rules matched `unique_candidate` with exact descriptors (1.985s cold, 0.117s cached). |
+
+Live end-to-end verification with a real Google account (OAuth2 consent, token issuance, session establishment, sending a prompt, and cold-relaunch persistence) remains open and is the next test milestone on physical devices.
 
 ## v0.1.0-dev.1
 
