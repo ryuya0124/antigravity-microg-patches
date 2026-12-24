@@ -98,3 +98,16 @@ Both static and dynamic lookup identified the service in the integrated build. T
 During initial emulator setup the system process crashed in GateKeeper. On two abrupt emulator restarts Android also failed to read the Companion ZIP. Reinstalling with adb install -r --no-streaming --no-incremental, syncing the guest filesystem and shutting down normally gave a stable test. Host and installed APK SHA-256 values matched after both an Android reboot and a full power-off and restart. No claim is made about which step fixed persistence. The signature error remained.
 
 The emulator was powered off. No credential entry, sign-in completion, message exchange or conversation persistence was achieved. Retest if a supported native client or environment accepts the service provider without weakening validation.
+
+### Independent local binding test
+
+On 2026-12-24 the account-free API 34 emulator ran the permission-free test app twice. Each run used a new disposable signing key, separate from the local microG debug key. Both runs received a live Binder from the integrated GoogleAuthAangService, observed the IGmsServiceBroker descriptor and unbound successfully. No account methods or application RPCs were invoked. The test app was removed after each run. The emulator crash buffer was empty.
+
+Run from this repository with Android SDK platform 34, build tools 37.0.0, a JDK and ANDROID_HOME configured. Use only a disposable, account-free emulator with the locally built debug Core installed.
+
+```sh
+scripts/test-native-binding.sh emulator-5612 /path/to/local-debug-core.apk
+scripts/check-native-signin.sh emulator-5612
+```
+
+The test rejected a non-emulator serial and a different APK digest. On the subsequent stock app launch, account loading still failed with SERVICE_INVALID and an invalid Google Play services signature message. Neon confirmed the separate test demonstrates service binding only. It provides no evidence that Antigravity can connect, authorize a user or exchange messages. Both installed APK hashes were unchanged when the emulator was powered off.

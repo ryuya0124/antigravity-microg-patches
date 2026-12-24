@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="net.ryuya_dev.agbindcheck">
+    <uses-sdk android:minSdkVersion="34" android:targetSdkVersion="34"/>
+    <queries><package android:name="com.google.android.gms"/></queries>
+    <application android:testOnly="true" android:allowBackup="false"/>
+    <instrumentation android:name=".BindingTest" android:targetPackage="net.ryuya_dev.agbindcheck"/>
+</manifest>
