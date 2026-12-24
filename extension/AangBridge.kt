@@ -32,7 +32,6 @@ import java.util.concurrent.ThreadFactory
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
-private val AUTH_SERVICE = ComponentName(SERVICE, "com.google.android.gms.auth.GetToken")
 private const val AUTH_INTERFACE = "com.google.android.auth.IAuthManagerService"
 private const val CLEAR_TOKEN = 2
 private const val GET_TOKEN_WITH_ACCOUNT = 5
@@ -112,7 +111,7 @@ fun clearToken(context: Context?, token: String?): Any? = async(Callable {
     if (context != null && token != null && token.length != 0) {
         clearServiceToken(context, token)
         try {
-            AccountManager.get(context).invalidateAuthToken(TYPE, token)
+            AccountManager.get(context).invalidateAuthToken(microgAccountType(), token)
         } catch (_: RuntimeException) {
             // アカウントが削除された場合なども完了扱いにする。
         }
@@ -124,14 +123,12 @@ fun getAccounts(context: Context?, request: Any?): Any? = async(Callable {
     val includeRestricted = field(request, includeRestrictedField()) as Boolean? ?: throw NullPointerException()
     val type = field(request, accountTypeField()) as String?
     val accounts = ArrayList<Any>()
-    if (TYPE.equals(type) || "com.google".equals(type)) {
-        if (context == null) throw NullPointerException()
-        if (available(context)) {
-            val googleAccount = Class.forName(googleAccountClass())
-                .getConstructor(String::class.java, String::class.java, String::class.java)
-            for (entry in lookupAccountIds(context, null).entries) {
-                accounts.add(googleAccount.newInstance(entry.value, TYPE, entry.key.name))
-            }
+    if (context == null) throw NullPointerException()
+    if (available(context) && (microgAccountType().equals(type) || "com.google".equals(type))) {
+        val googleAccount = Class.forName(googleAccountClass())
+            .getConstructor(String::class.java, String::class.java, String::class.java)
+        for (entry in lookupAccountIds(context, null).entries) {
+            accounts.add(googleAccount.newInstance(entry.value, entry.key.type, entry.key.name))
         }
     }
     Class.forName(accountsResponseClass()).getConstructor(List::class.java, List::class.java)
@@ -140,16 +137,18 @@ fun getAccounts(context: Context?, request: Any?): Any? = async(Callable {
 
 private fun visibleAccounts(context: Context): Map<String, Account> {
     val accounts = LinkedHashMap<String, Account>()
+    val type = microgAccountType()
+    val prefix = "$type:"
     // プロバイダーへの問い合わせで Android 側の可視性が変わるため、先に呼ぶ。
     try {
-        val client = context.contentResolver.acquireUnstableContentProviderClient(SERVICE + ".auth.accounts")
+        val client = context.contentResolver.acquireUnstableContentProviderClient(microgServicePackage() + ".auth.accounts")
         if (client != null) {
             try {
-                val result = client.call("get_accounts", TYPE, null)
+                val result = client.call("get_accounts", type, null)
                 val provided = result?.getParcelableArray("accounts", Account::class.java)
                 if (provided != null) {
                     for (account in provided) {
-                        if (account != null && TYPE.equals(account.type)) accounts[account.name] = account
+                        if (account != null && type.equals(account.type)) accounts[prefix + account.name] = account
                     }
                 }
             } finally {
@@ -162,8 +161,8 @@ private fun visibleAccounts(context: Context): Map<String, Account> {
         // プロバイダーを呼び出す権限がない場合も続行する。
     }
     try {
-        for (account in AccountManager.get(context).getAccountsByType(TYPE)) {
-            accounts.putIfAbsent(account.name, account)
+        for (account in AccountManager.get(context).getAccountsByType(type)) {
+            accounts.putIfAbsent(prefix + account.name, account)
         }
     } catch (_: RuntimeException) {
         // プロバイダーから取得済みの一覧を保持する。
@@ -175,6 +174,7 @@ private fun visibleAccounts(context: Context): Map<String, Account> {
 @Synchronized
 private fun lookupAccountIds(context: Context, targetId: String?): Map<Account, String> {
     val visible = visibleAccounts(context)
+    // 一覧と両キャッシュのキーは同じ「種別:名前」。旧形式・他の種別・削除済みの名前は残さない。
     val removed = accountIds.keys.retainAll(visible.keys)
     var changes: SharedPreferences.Editor? = null
     var changed = false
@@ -184,13 +184,13 @@ private fun lookupAccountIds(context: Context, targetId: String?): Map<Account, 
             val preferences = context.getSharedPreferences("antigravity_patch_accounts", Context.MODE_PRIVATE)
             changes = preferences.edit()
             for (entry in preferences.all.entries) {
-                val name = entry.key
+                val key = entry.key
                 val value = entry.value
-                if (!visible.containsKey(name)) {
-                    changes.remove(name)
+                if (!visible.containsKey(key) || value !is String || value.length == 0) {
+                    changes.remove(key)
                     changed = true
-                } else if (value is String && value.length != 0) {
-                    accountIds.putIfAbsent(name, value)
+                } else {
+                    accountIds.putIfAbsent(key, value)
                 }
             }
         } catch (_: IllegalStateException) {
@@ -202,13 +202,15 @@ private fun lookupAccountIds(context: Context, targetId: String?): Map<Account, 
     // 最初の未取得分でのみ接続し、同じ一覧の残りの要求にも使う。
     val connection = `AangBridge$AuthConnection`(context)
     try {
-        for (account in visible.values) {
-            var id = accountIds[account.name]
+        for (entry in visible.entries) {
+            val key = entry.key
+            val account = entry.value
+            var id = accountIds[key]
             if (id == null) {
                 id = requestAccountId(context, connection, account) ?: continue
-                accountIds[account.name] = id
+                accountIds[key] = id
                 if (changes != null) {
-                    changes.putString(account.name, id)
+                    changes.putString(key, id)
                     changed = true
                 }
             }
@@ -253,7 +255,7 @@ private fun resolveAccount(context: Context?, request: Any?): Account? {
     val account = field(request, tokenAccountField())
     if (account != null) {
         val name = field(account, accountNameField()) as String?
-        return if (name == null || name.length == 0) null else Account(name, TYPE)
+        return if (name == null || name.length == 0) null else Account(name, microgAccountType())
     }
     val id = field(request, accountIdField()) as String?
     if (id != null && id.length != 0) {
@@ -429,7 +431,8 @@ private class `AangBridge$AuthConnection`(private val context: Context) : Servic
     private fun awaitService(): IBinder {
         if (!requested) {
             requested = true
-            if (!context.bindService(Intent().setComponent(AUTH_SERVICE), this, Context.BIND_AUTO_CREATE)) {
+            val component = ComponentName(microgServicePackage(), "com.google.android.gms.auth.GetToken")
+            if (!context.bindService(Intent().setComponent(component), this, Context.BIND_AUTO_CREATE)) {
                 throw IOException("Auth service unavailable")
             }
             try {

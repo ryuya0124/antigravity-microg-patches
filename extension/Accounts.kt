@@ -15,24 +15,56 @@ import android.os.Handler
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
-internal const val TYPE = "app.revanced"
-internal const val SERVICE = "app.revanced.android.gms"
+private const val MORPHE_VENDOR = "app.morphe"
+private const val MORPHE_SERVICE = "$MORPHE_VENDOR.android.gms"
+private const val LEGACY_VENDOR = "app.revanced"
+private const val LEGACY_SERVICE = "$LEGACY_VENDOR.android.gms"
 
 private val pending = AtomicReference<AccountManagerCallback<Bundle>?>()
+@Volatile private var activeVendor: String = MORPHE_VENDOR
 @Volatile private var mainHandler: Handler? = null
 
 fun initialize(context: Context) {
+    activeVendor = detectVendor(context) ?: MORPHE_VENDOR
     mainHandler = Handler(context.mainLooper)
 }
 
 internal fun available(context: Context): Boolean {
+    activeVendor = detectVendor(context) ?: return false
+    return true
+}
+
+private fun detectVendor(context: Context): String? = when {
+    packageEnabled(context, MORPHE_SERVICE) -> MORPHE_VENDOR
+    packageEnabled(context, LEGACY_SERVICE) -> LEGACY_VENDOR
+    else -> null
+}
+
+private fun packageEnabled(context: Context, name: String): Boolean {
     return try {
-        context.packageManager.getApplicationInfo(SERVICE, 0).enabled
+        context.packageManager.getApplicationInfo(name, 0).enabled
     } catch (_: PackageManager.NameNotFoundException) {
         false
     } catch (_: SecurityException) {
         false
     }
+}
+
+internal fun microgAccountType(): String = activeVendor
+internal fun microgServicePackage(): String = activeVendor + ".android.gms"
+internal fun isLegacyMicrog(): Boolean = LEGACY_VENDOR.equals(activeVendor)
+
+// Kotlin 標準ライブラリを参照せず、パッチ側で選別した定数の接頭辞だけを置換する。
+@Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
+fun rewriteGmsString(value: String?): String? {
+    if (value == null) return null
+    val vendor = activeVendor
+    val text = value as java.lang.String
+    if (text.startsWith("com.google")) return vendor + text.substring("com.google".length)
+    if (text.startsWith("content://com.google")) {
+        return "content://" + vendor + text.substring("content://com.google".length)
+    }
+    return value
 }
 
 fun choose(parent: Activity?, callback: AccountManagerCallback<Bundle>?) {

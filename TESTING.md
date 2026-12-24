@@ -1,18 +1,60 @@
 # Antigravity microG patch testing
 
+[v0.3.0](#v030) covers automatic selection between Morphe MicroG 8.0+ and legacy microG RE 7.x, account migration, real-account sign-in and cold startup on a physical arm64 Android device, plus build, DEX and ART checks.
+
 [v0.2.1](#v021) covers the Kotlin migration, build checks and cold startup after an in-place update on a physical arm64 Android device.
 
 [v0.2.0](#v020) supports all ABI and `versionCode` variants of Antigravity `2026.12.18.1048586977`. On an ARM64 Android emulator, Morphe Manager built the patched app and it launched to Welcome / Sign In. The [v0.1.0 physical device tests](#v010) cover sign-in, chat and startup times with stock microG RE.
 
-For regression tests, keep the original app installed for comparison. Check adding an account to microG RE and authorizing Antigravity separately. Verify account selection, consent, session persistence after relaunch, and a chat round trip. Test cancellation and revocation separately. Report only anonymized outcomes and timings.
+For regression tests, keep the original app installed for comparison. For each microG version, test adding an account to microG and authorizing Antigravity separately. Verify account selection, consent, session persistence after relaunch, and a chat round trip. Test cancellation and revocation separately. Report only anonymized outcomes and timings.
 
 ## What the patch changes
 
 - **Version selection.** Morphe Manager offers only the Antigravity version listed in `AppTarget` for Android 14 and later. Omitting `versionCodes` lets the same patch handle all ABIs and version codes of that release, including standalone APKs and merged split sets.
-- **Dynamic hook resolution.** The patch locates hooks in the input DEX using string anchors from `config/hook-discovery.tsv`, method signatures and instruction patterns. It checks the required targets before rewriting bytecode and stops on missing or ambiguous matches. It writes the obfuscated class, method and field names from that APK into the 37 getters in `extension/ResolvedSymbols.kt` for use by `AangBridge` and `RuntimeBoot`.
-- **Manifest and resources.** The patch renames the package and resource table to `com.google.android.apps.antigravity.morphe`, removes split requirements and adds microG RE metadata, package visibility and account permissions. It discovers app-specific provider authorities and permission names in the manifest, redirects them to the new package and updates matching strings and content URIs in the app's DEX. This also covers names unique to a particular variant.
-- **Account access.** The patch redirects Google services references to stock microG RE and adapts the app's service checks. `AangBridge` handles the five GoogleAuth calls asynchronously. `MicrogPermissions` requests account access on first launch, and the private `Picker` activity returns the selected account to the original OneGoogle callback.
+- **Dynamic hook resolution.** The patch matches DEX strings from `config/hook-discovery.tsv`, method signatures and instruction patterns. It stops on missing or ambiguous matches. It writes the resolved names, including the two receiver classes from the manifest, into the 39 getters in `extension/ResolvedSymbols.kt`.
+- **Runtime selection.** At each app start, an `attachBaseContext` hook calls `Accounts.initialize` to detect enabled packages. Morphe MicroG 8.0+ (`app.morphe.android.gms`) takes priority over microG RE 7.x (`app.revanced.android.gms`). `Accounts.rewriteGmsString` redirects GMS strings and content URIs to the selected package at runtime. Switching requires no patch options or repatching.
+- **Manifest and resources.** The patch renames the app and resource table to `com.google.android.apps.antigravity.morphe`, removes split requirements and redirects app-specific authorities and permissions. For both providers, the manifest declares package and signature spoofing metadata, the corresponding `EXTENDED_ACCESS` permission and a package entry in `<queries>`.
+- **Account access.** `MicrogPermissions` prompts once per provider for missing account permissions. `AangBridge` handles the five GoogleAuth calls asynchronously. The private `Picker` activity returns the selected account to the original OneGoogle callback.
+- **Legacy broadcasts.** When microG RE 7.x is active, `LegacyPushReceiver` and `LegacyPhenotypeReceiver` delegate to the app's original receivers. Broadcast state operations use the manifest receiver's `PendingResult`.
 - **Fast startup.** `RuntimeBoot.startAsync` queues QuickJS initialization first on the existing single-threaded `agy-engine` queue and returns control to the UI. Later requests run in order after initialization. `AangBridge` caches account IDs and batches lookups for missing IDs over a shared connection.
+
+## v0.3.0
+
+Tested on 2026-12-25 with Antigravity `2026.12.18.1048586977`.
+
+### Sign-in on a physical arm64 Android device
+
+We signed in with a real Google account using Morphe MicroG `8.0.0-dev.1` (`app.morphe.android.gms`).
+
+| Test | Result |
+| --- | --- |
+| Account migration from microG RE `7.6.2` | After migrating the account, we relaunched the same patched APK. It switched to Morphe MicroG automatically and showed the first-time permission prompt for `app.morphe.gms.EXTENDED_ACCESS`. |
+| Clean sign-in | We cleared Antigravity's app data and selected the account in Morphe MicroG. Morphe MicroG issued an OAuth2 token for six scopes including `aicode`. We completed sign-in and onboarding. |
+| Cold start after sign-in | The session persisted. From process start, Android reported `Displayed` at 0.25 s and the main screen mounted at **0.29 s**. We recorded 0 crashes, 0 `SERVICE_INVALID` errors and 0 error log entries. |
+
+Push notification delivery on Morphe MicroG 8.0 remains unverified.
+
+### Automatic selection on an Android emulator
+
+We ran these tests in order on an Android emulator with no accounts. We changed the installed microG packages without repatching or reinstalling Antigravity.
+
+| Installed packages | Selection and account access | Result after tapping **Sign In** |
+| --- | --- | --- |
+| Morphe MicroG `8.0.0-dev.1` only | The **Morphe MicroG** dialog appeared. `SpoofUtils` confirmed spoofing of `com.google.android.apps.antigravity` and its official signing certificate SHA-1. We granted `app.morphe.gms.EXTENDED_ACCESS`. | Opened `app.morphe.android.gms/org.microg.gms.auth.login.LoginActivity`. No crashes or `SERVICE_INVALID` errors. |
+| microG RE `7.6.3-dev.6` only | The app switched automatically and showed the **microG RE** dialog. We granted `app.revanced.gms.EXTENDED_ACCESS`. | Opened `app.revanced.android.gms/org.microg.gms.auth.login.LoginActivity`. |
+| Both versions | The app automatically selected Morphe MicroG (`app.morphe.android.gms`). | Opened `app.morphe.android.gms/org.microg.gms.auth.login.LoginActivity`. No crashes or errors. |
+
+### Build, DEX and ART checks
+
+| Check | Result |
+| --- | --- |
+| Default vs. `-Xmx512m` build | All 6 DEX files and `AndroidManifest.xml` were byte-for-byte identical. |
+| Migration metadata in `AndroidManifest.xml` | Both `app.revanced.MICROG_PACKAGE_NAME` and `app.morphe.MICROG_PACKAGE_NAME` point to `app.morphe.android.gms` so the 8.0 migration dialog can recognize the patched app. Both providers retain their original `SPOOFED_PACKAGE_NAME` and `SPOOFED_PACKAGE_SIGNATURE` values. |
+| Kotlin | `CheckRuntimeDexKt` found 0 Kotlin runtime references in the extension DEX. Git tracked 0 `.java` files. |
+| Startup and GMS strings | Verified the `attachBaseContext` hook and calls to `Accounts.rewriteGmsString` at 104/104 GMS string loads, including those using high registers. |
+| Resolved symbols | Verified 39/39 `ResolvedSymbols` getters, including both receiver class names. |
+| Legacy receivers | Verified that both push and Phenotype delegates use the original `PendingResult` for broadcast state operations. |
+| Android 14 ART under QEMU | `dex2oat64` reported 0 hard verification errors and no increase in warnings. |
 
 ## v0.2.1
 

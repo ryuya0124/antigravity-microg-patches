@@ -16,12 +16,13 @@ class Picker : Activity() {
         // 画面回転後はシステムが選択結果を引き継ぐ。
         if (state != null) return
         if (!available(this)) {
-            fail("microG RE をインストールして有効にしてください。", "Install and enable microG RE.")
+            fail("Morphe MicroG または microG RE をインストールして有効にしてください。",
+                "Install and enable Morphe MicroG or microG RE.")
             return
         }
         try {
             // 種別を一つに限定すると、対象が 0 件のときは Android が直接追加画面を開く。
-            val picker = AccountManager.newChooseAccountIntent(null, null, arrayOf(TYPE), null, null, null, null)
+            val picker = AccountManager.newChooseAccountIntent(null, null, arrayOf(microgAccountType()), null, null, null, null)
             startActivityForResult(picker, chooseRequest)
         } catch (_: ActivityNotFoundException) {
             chooserUnavailable()
@@ -39,9 +40,10 @@ class Picker : Activity() {
             return
         }
         val name = data.getStringExtra(AccountManager.KEY_ACCOUNT_NAME)
-        if (name != null && name.length != 0 && TYPE.equals(data.getStringExtra(AccountManager.KEY_ACCOUNT_TYPE))) {
-            initialize(this)
-            deliverChoice(name, TYPE)
+        initialize(this)
+        val type = microgAccountType()
+        if (name != null && name.length != 0 && type.equals(data.getStringExtra(AccountManager.KEY_ACCOUNT_TYPE))) {
+            deliverChoice(name, type)
             finish()
             return
         }

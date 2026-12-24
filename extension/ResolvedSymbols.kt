@@ -42,3 +42,6 @@ fun unitField(): String = throw IllegalStateException()
 fun runMethod(): String = throw IllegalStateException()
 fun functionClass(): String = throw IllegalStateException()
 fun continuationClass(): String = throw IllegalStateException()
+
+fun pushReceiverClass(): String = throw IllegalStateException()
+fun phenotypeReceiverClass(): String = throw IllegalStateException()

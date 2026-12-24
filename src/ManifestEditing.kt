@@ -21,6 +21,7 @@ internal interface ManifestElement {
     fun hasAndroid(name: String): Boolean
     fun setAndroid(name: String, value: String)
     fun setAndroidBoolean(name: String, value: Boolean)
+    fun setAndroidInt(name: String, value: Int)
     /** Removes an attribute by local name in any namespace, such as splitTypes. */
     fun removeAttribute(localName: String)
     fun attribute(name: String): String
@@ -152,6 +153,7 @@ private class DomElement(private val element: Element) : ManifestElement {
     override fun hasAndroid(name: String) = element.hasAttributeNS(ANDROID_NS, name) || element.hasAttribute("android:$name")
     override fun setAndroid(name: String, value: String) = element.setAttribute("android:$name", value)
     override fun setAndroidBoolean(name: String, value: Boolean) = element.setAttribute("android:$name", value.toString())
+    override fun setAndroidInt(name: String, value: Int) = setAndroid(name, value.toString())
     override fun removeAttribute(localName: String) {
         element.removeAttributeNS(ANDROID_NS, localName)
         element.removeAttribute("android:$localName")
@@ -190,6 +192,7 @@ private val ANDROID_IDS = mapOf(
     "exported" to 0x01010010,
     "targetActivity" to 0x01010202,
     "authorities" to 0x01010018,
+    "priority" to 0x0101001c,
     "value" to 0x01010024,
 )
 
@@ -201,6 +204,12 @@ private class BinaryElement(private val element: ResXmlElement) : ManifestElemen
     override fun hasAndroid(name: String) = find(name) != null
     override fun setAndroid(name: String, value: String) = element.getOrCreateAndroidAttribute(name, id(name)).setDataAsString(value)
     override fun setAndroidBoolean(name: String, value: Boolean) = element.getOrCreateAndroidAttribute(name, id(name)).setValueAsBoolean(value)
+    override fun setAndroidInt(name: String, value: Int) {
+        element.getOrCreateAndroidAttribute(name, id(name)).apply {
+            setDataType(DataType.DEC)
+            setData(value)
+        }
+    }
     override fun removeAttribute(localName: String) { element.removeAttributeIf { it.name == localName } }
     override fun attribute(name: String): String =
         element.searchAttributeByName(name)?.takeIf { it.uri.isNullOrEmpty() && it.dataType == DataType.STRING }?.dataAsString ?: ""

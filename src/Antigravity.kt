@@ -8,18 +8,40 @@ import app.morphe.patcher.patch.Compatibility
 import app.morphe.patcher.patch.ResourcePatchContext
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.classDefBy
+import app.morphe.patcher.patch.classDefForEach
+import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.rawResourcePatch
 import app.morphe.patcher.patch.replaceStrings
 import app.morphe.patcher.string
+import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
+import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11x
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction35c
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction3rc
+import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.instruction.Instruction
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.StringReference
+import com.android.tools.smali.dexlib2.iface.value.StringEncodedValue
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethodImplementation
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference
 import java.util.concurrent.ConcurrentHashMap
 
 private const val original = "com.google.android.apps.antigravity"
 private const val originalSha1 = "23508e20330e66922857b7be3ad8a227a147ff11"
 private const val clone = "$original.morphe"
-private const val services = "app.revanced.android.gms"
+private const val morphe = "app.morphe"
+private const val legacy = "app.revanced"
+private const val extensionPrefix = "Lapp/antigravitypatch/"
+private const val pushPermission = "com.google.android.c2dm.permission.SEND"
+private const val phenotypePermission = "com.google.android.gms.permission.PHENOTYPE_UPDATE_BROADCAST"
+private const val pushAction = "com.google.android.c2dm.intent.RECEIVE"
+private const val phenotypeAction = "com.google.android.gms.phenotype.UPDATE"
 private const val version = "2026.12.18.1048586977"
 private val target = Compatibility(
     packageName = original, name = "Antigravity",
@@ -35,54 +57,80 @@ private val authorities = listOf(
     "com.google.settings"
 )
 
-private fun microgName(name: String) = name.replaceFirst("com.google", "app.revanced")
+private fun microgName(name: String, vendor: String) = vendor + name.removePrefix("com.google")
 
-private val manifestRedirects = buildMap {
-    put("com.google.android.gms", services)
-    put("com.google", "app.revanced")
-    for (name in listOf(
-        "com.google.android.providers.gsf.permission.READ_GSERVICES",
-        "com.google.android.c2dm.permission.RECEIVE",
-        "com.google.android.c2dm.permission.SEND",
-        "com.google.android.c2dm.intent.RECEIVE",
-        "com.google.android.gms.phenotype.UPDATE",
-        "com.google.android.gms.permission.PHENOTYPE_UPDATE_BROADCAST"
-    )) put(name, microgName(name))
-}
+private val manifestRedirects = setOf(
+    "com.google.android.gms",
+    "com.google",
+    "com.google.android.providers.gsf.permission.READ_GSERVICES",
+    "com.google.android.c2dm.permission.RECEIVE",
+    pushPermission, pushAction, phenotypePermission, phenotypeAction
+)
 
 // GetToken のコンポーネント名と auth.service.START は元の名前のまま使う。
-private val serviceRedirects = buildMap {
-    putAll(manifestRedirects)
-    for (name in authorities + listOf(
-        "com.google.android.googleapps.permission.GOOGLE_AUTH",
-        "com.google.android.googleapps.permission.GOOGLE_AUTH.cp",
-        "com.google.android.googleapps.permission.GOOGLE_AUTH.local",
-        "com.google.android.googleapps.permission.GOOGLE_AUTH.mail",
-        "com.google.android.googleapps.permission.GOOGLE_AUTH.writely",
-        "com.google.android.gms.auth.permission.GOOGLE_ACCOUNT_CHANGE",
-        "com.google.android.gms.phenotype.service.START",
-        "com.google.android.gms.clearcut.service.START",
-        "com.google.android.c2dm.intent.REGISTER",
-        "com.google.android.c2dm.intent.REGISTRATION",
-        "com.google.android.gms.common.account.CHOOSE_ACCOUNT",
-        "com.google.android.gms.common.account.CHOOSE_ACCOUNT_USERTILE",
-        "com.google.android.gms.auth.GOOGLE_SIGN_IN"
-    )) put(name, microgName(name))
-}
+private val serviceRedirects = manifestRedirects + authorities + setOf(
+    "com.google.android.googleapps.permission.GOOGLE_AUTH",
+    "com.google.android.googleapps.permission.GOOGLE_AUTH.cp",
+    "com.google.android.googleapps.permission.GOOGLE_AUTH.local",
+    "com.google.android.googleapps.permission.GOOGLE_AUTH.mail",
+    "com.google.android.googleapps.permission.GOOGLE_AUTH.writely",
+    "com.google.android.gms.auth.permission.GOOGLE_ACCOUNT_CHANGE",
+    "com.google.android.gms.phenotype.service.START",
+    "com.google.android.gms.clearcut.service.START",
+    "com.google.android.c2dm.intent.REGISTER",
+    "com.google.android.c2dm.intent.REGISTRATION",
+    "com.google.android.gms.common.account.CHOOSE_ACCOUNT",
+    "com.google.android.gms.common.account.CHOOSE_ACCOUNT_USERTILE",
+    "com.google.android.gms.auth.GOOGLE_SIGN_IN"
+)
+
+private data class ManifestNames(
+    val redirects: Map<String, String>,
+    val applicationType: String,
+    val receiverClasses: Map<String, String>
+)
 
 // パッチ間で GC が走っても、バイトコード側が取り出すまで作業ディレクトリごとに名前を保持する。
-private val manifestNames = ConcurrentHashMap<String, Map<String, String>>()
+private val manifestNames = ConcurrentHashMap<String, ManifestNames>()
 
 @Suppress("DEPRECATION")
 private val manifest = rawResourcePatch {
     execute { manifestNames[fileWorkspace.canonicalPath] = patchManifest() }
 }
 
+// 相対名は元のパッケージで解決し、クローンでも同じクラスを参照する。
+private fun ManifestElement.componentName(): String {
+    val name = android("name")
+    check(name.isNotBlank()) { "Missing android:name on $tag" }
+    val full = when {
+        name.startsWith('.') -> original + name
+        '.' !in name -> "$original.$name"
+        else -> name
+    }
+    if (full != name) setAndroid("name", full)
+    return full
+}
+
+private fun ManifestElement.legacyReceiver(name: String, permission: String, action: String, priority: Int? = null) {
+    val receiver = addChild("receiver")
+    receiver.setAndroid("name", "app.antigravitypatch.$name")
+    receiver.setAndroid("permission", microgName(permission, legacy))
+    receiver.setAndroidBoolean("exported", true)
+    val filter = receiver.addChild("intent-filter")
+    if (priority != null) filter.setAndroidInt("priority", priority)
+    filter.addChild("action").setAndroid("name", microgName(action, legacy))
+}
+
 @Suppress("DEPRECATION")
-private fun ResourcePatchContext.patchManifest(): Map<String, String> {
+private fun ResourcePatchContext.patchManifest(): ManifestNames {
+    lateinit var result: ManifestNames
+    val permissions = linkedSetOf(
+        "android.permission.GET_ACCOUNTS", "$morphe.gms.EXTENDED_ACCESS", "$legacy.gms.EXTENDED_ACCESS"
+    )
     val redirects = mutableMapOf<String, String>()
     fun redirect(name: String): String {
-        if (!name.startsWith("$original.")) return manifestRedirects[name] ?: name
+        if (name in manifestRedirects) return microgName(name, morphe)
+        if (!name.startsWith("$original.")) return name
         return redirects.getOrPut(name) { clone + name.removePrefix(original) }
     }
 
@@ -93,22 +141,32 @@ private fun ResourcePatchContext.patchManifest(): Map<String, String> {
         doc.root.removeAttribute("requiredSplitTypes")
         doc.root.removeAttribute("splitTypes")
         val app = doc.elements("application").single()
+        val applicationType = descriptor(app.componentName())
+        val receivers = app.children("receiver")
+        fun receiverName(permission: String) = receivers.single { it.android("permission") == permission }.componentName()
+        val receiverClasses = mapOf(
+            "pushReceiverClass" to receiverName(pushPermission),
+            "phenotypeReceiverClass" to receiverName(phenotypePermission)
+        )
         app.setAndroid("label", "Antigravity (Morphe)")
-        val metadata = app.children("meta-data")
-        for (entry in metadata) {
+        for (entry in app.children("meta-data")) {
             when (entry.android("name")) {
                 "com.android.vending.splits", "com.android.vending.splits.required" -> entry.remove()
             }
         }
-        val existingNames = app.children("meta-data").map { it.android("name") }.toSet()
-        for ((name, value) in listOf(
-            "$services.SPOOFED_PACKAGE_NAME" to original,
-            "$services.SPOOFED_PACKAGE_SIGNATURE" to originalSha1,
-            "app.revanced.MICROG_PACKAGE_NAME" to services
-        )) {
-            if (name !in existingNames) app.addChild("meta-data").apply {
-                setAndroid("name", name)
-                setAndroid("value", value)
+        val metadata = app.children("meta-data").associateBy { it.android("name") }
+        for (vendor in listOf(morphe, legacy)) {
+            val services = "$vendor.android.gms"
+            for ((name, value) in listOf(
+                "$services.SPOOFED_PACKAGE_NAME" to original,
+                "$services.SPOOFED_PACKAGE_SIGNATURE" to originalSha1,
+                // Morphe MicroG 8.0 の移行画面で「再パッチが必要」と誤判定されないよう、
+                // microG RE 7.x が参照しない旧キーにも 8.0 のパッケージ名を設定する。
+                "$vendor.MICROG_PACKAGE_NAME" to "$morphe.android.gms"
+            )) {
+                val entry = metadata[name] ?: app.addChild("meta-data")
+                entry.setAndroid("name", name)
+                entry.setAndroid("value", value)
             }
         }
         app.addChild("activity").apply {
@@ -117,9 +175,12 @@ private fun ResourcePatchContext.patchManifest(): Map<String, String> {
         }
         for (node in doc.elements("*")) {
             val name = node.android("name")
+            if (node.tag == "uses-permission" && name in manifestRedirects) {
+                permissions.add(microgName(name, legacy))
+            }
             val replacement = when (node.tag) {
                 "permission", "uses-permission" -> redirect(name)
-                "action", "package", "category" -> manifestRedirects[name]
+                "action", "package", "category" -> if (name in manifestRedirects) microgName(name, morphe) else null
                 else -> null
             }
             if (replacement != null && name != replacement) node.setAndroid("name", replacement)
@@ -132,36 +193,147 @@ private fun ResourcePatchContext.patchManifest(): Map<String, String> {
                 if (names != value) node.setAndroid("authorities", names)
             }
         }
-        for (permission in listOf("android.permission.GET_ACCOUNTS", "app.revanced.gms.EXTENDED_ACCESS")) {
+        for (permission in permissions) {
             if (doc.root.children("uses-permission").none { it.android("name") == permission }) {
                 doc.root.addChild("uses-permission").setAndroid("name", permission)
             }
         }
         val queries = doc.elements("queries").firstOrNull() ?: doc.root.addChild("queries")
-        if (queries.children("package").none { it.android("name") == services }) {
-            queries.addChild("package").setAndroid("name", services)
+        for (vendor in listOf(morphe, legacy)) {
+            val services = "$vendor.android.gms"
+            if (queries.children("package").none { it.android("name") == services }) {
+                queries.addChild("package").setAndroid("name", services)
+            }
         }
+        app.legacyReceiver("LegacyPushReceiver", pushPermission, pushAction, 99)
+        app.legacyReceiver("LegacyPhenotypeReceiver", phenotypePermission, phenotypeAction)
+        result = ManifestNames(redirects, applicationType, receiverClasses)
     }
-    return redirects
+    return result
 }
 
-private fun redirectStrings(names: Map<String, String>) {
-    val redirects = serviceRedirects + names
-    val filters = redirects.keys.map { string(it) } +
-        (authorities + names.keys).map { string("content://$it", StringComparisonType.STARTS_WITH) }
-    val count = replaceStrings(filters) { method, _, value ->
-        // 拡張側では元のアカウント種別 com.google も判定に使う。
-        if (method.definingClass.startsWith("Lapp/antigravitypatch/")) null
+private fun descriptor(name: String) = "L" + name.replace('.', '/') + ";"
+
+private fun redirectCloneStrings(names: Map<String, String>) {
+    val filters = names.keys.map { string(it) } +
+        names.keys.map { string("content://$it", StringComparisonType.STARTS_WITH) }
+    replaceStrings(filters) { method, _, value ->
+        if (method.definingClass.startsWith(extensionPrefix)) null
         else if (value.startsWith("content://")) {
             val authority = value.removePrefix("content://").takeWhile { it !in "/?#" }
-            when {
-                authority in names -> value.replaceFirst(authority, names.getValue(authority))
-                authorities.any { authority.startsWith(it) } -> microgName(value)
-                else -> null
-            }
-        } else redirects[value]
+            names[authority]?.let { value.replaceFirst(authority, it) }
+        } else names[value]
     }
-    check(count > 0)
+}
+
+private fun isGmsString(value: String) = value in serviceRedirects ||
+    (value.startsWith("content://") && value.removePrefix("content://").takeWhile { it !in "/?#" } in authorities)
+
+private fun checkGmsFields() {
+    classDefForEach { owner ->
+        if (owner.type.startsWith(extensionPrefix)) return@classDefForEach
+        for (field in owner.fields) {
+            val value = (field.initialValue as? StringEncodedValue)?.value ?: continue
+            check(!isGmsString(value)) { "GMS field requires runtime initialization: $field" }
+        }
+    }
+}
+
+private fun Instruction.loadsGmsString() =
+    (opcode == Opcode.CONST_STRING || opcode == Opcode.CONST_STRING_JUMBO) && isGmsString((ref as StringReference).string)
+
+private fun redirectGmsStrings() {
+    val rewrite = ImmutableMethodReference("Lapp/antigravitypatch/Accounts;", "rewriteGmsString", listOf(STRING), STRING)
+    var count = 0
+    classDefForEach { owner ->
+        if (owner.type.startsWith(extensionPrefix)) return@classDefForEach
+        for (method in owner.methods) {
+            val body = method.implementation ?: continue
+            if (body.instructions.none { it.loadsGmsString() }) continue
+            val target = mutable(method)
+            val instructions = target.code
+            // 次の命令の分岐ラベル・try 境界はその命令に残し、定数を通る経路だけで変換する。
+            for (index in instructions.indices.reversed()) {
+                val insn = instructions[index]
+                if (!insn.loadsGmsString()) continue
+                val reg = (insn as OneRegisterInstruction).registerA
+                check(reg in 0..255 && reg < body.registerCount) { method }
+                val invoke = if (reg < 16) {
+                    BuilderInstruction35c(Opcode.INVOKE_STATIC, 1, reg, 0, 0, 0, 0, rewrite)
+                } else {
+                    BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, reg, 1, rewrite)
+                }
+                val code = listOf(invoke, BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, reg))
+                if (index + 1 == instructions.size) target.addInstructions(code) else target.addInstructions(index + 1, code)
+                count++
+            }
+        }
+    }
+    check(count > 0) { "No GMS string loads found" }
+}
+
+private fun hookApplication(type: String) {
+    val app = mutableClassDefBy(type)
+    val existing = app.methods.firstOrNull { it.name == "attachBaseContext" && it.signature("V", CONTEXT) }
+    val initialize = "Lapp/antigravitypatch/Accounts;->initialize($CONTEXT)V"
+    if (existing != null) {
+        check(!existing.isStatic && existing.implementation != null) { existing }
+        existing.addInstructions(0, "invoke-static/range {p1 .. p1}, $initialize")
+        return
+    }
+    val parent = checkNotNull(app.superclass)
+    val method = ImmutableMethod(
+        type, "attachBaseContext", listOf(ImmutableMethodParameter(CONTEXT, emptySet(), "base")),
+        "V", AccessFlags.PROTECTED.value, emptySet(), emptySet(),
+        ImmutableMethodImplementation(2, emptyList(), emptyList(), emptyList())
+    ).toMutable()
+    method.addInstructions(0, """
+        invoke-super {p0, p1}, $parent->attachBaseContext($CONTEXT)V
+        invoke-static {p1}, $initialize
+        return-void
+    """.trimIndent())
+    check(app.methods.add(method))
+}
+
+private fun resolveOnReceive(name: String): Method {
+    var owner = classDefBy(descriptor(name))
+    owner.constructor()
+    while (true) {
+        owner.methods.firstOrNull {
+            it.name == "onReceive" && it.signature("V", CONTEXT, "Landroid/content/Intent;")
+        }?.let { return it.checkedInstance() }
+        owner = classDefBy(checkNotNull(owner.superclass))
+    }
+}
+
+// リフレクションで生成したレシーバーには Android の PendingResult が付かない。
+// onReceive（継承元を含む）の受信状態を扱う呼び出しだけを、同じ引数配置で中継する。
+private fun hookReceiverState(classes: Collection<String>) {
+    val receiver = "Landroid/content/BroadcastReceiver;"
+    for (method in classes.map(::resolveOnReceive).distinct()) {
+        val target = mutable(method)
+        for ((index, insn) in target.code.withIndex()) {
+            if (insn.opcode != Opcode.INVOKE_VIRTUAL && insn.opcode != Opcode.INVOKE_VIRTUAL_RANGE) continue
+            val ref = insn.ref as MethodReference
+            if (ref.definingClass != method.definingClass && ref.definingClass != receiver) continue
+            val match = when (ref.name) {
+                "goAsync" -> ref.signature("Landroid/content/BroadcastReceiver\$PendingResult;")
+                "isOrderedBroadcast" -> ref.signature("Z")
+                "setResultCode" -> ref.signature("V", "I")
+                else -> false
+            }
+            if (!match) continue
+            val bridge = "Lapp/antigravitypatch/LegacyReceivers;->" + ref.name +
+                "(" + receiver + ref.params.joinToString("") + ")" + ref.returnType
+            val args = insn.arguments()
+            val call = if (insn is RegisterRangeInstruction) {
+                "invoke-static/range {v${args.first()} .. v${args.last()}}"
+            } else {
+                "invoke-static {" + args.joinToString { "v$it" } + "}"
+            }
+            target.replaceInstruction(index, "$call, $bridge")
+        }
+    }
 }
 
 private fun resolveAccountClick(): () -> Unit {
@@ -214,7 +386,7 @@ private fun resolveServices(): () -> Unit {
 @Suppress("DEPRECATION")
 val microg = bytecodePatch(
     name = "Antigravity microG support",
-    description = "Use stock microG RE for account discovery, account selection, OAuth2 sign-in, and faster startup in Antigravity.",
+    description = "Use Morphe MicroG 8.0+ or legacy MicroG RE 7.x automatically for account discovery, account selection, OAuth2 sign-in, and faster startup in Antigravity.",
     default = true
 ) {
     compatibleWith(target)
@@ -223,8 +395,8 @@ val microg = bytecodePatch(
     execute {
         check(packageMetadata.packageName == original)
 
-        val redirects = checkNotNull(manifestNames.remove(fileWorkspace.canonicalPath))
-        // すべての対象を確認してから DEX を書き換える。
+        val names = checkNotNull(manifestNames.remove(fileWorkspace.canonicalPath))
+        // 本体側の探索を済ませてから DEX を書き換える。
         val activity = classDefBy("Lcom/google/android/apps/antigravity/mobile/MobileMainActivity;")
         val onCreate = activity.methods.single { it.name == "onCreate" && it.signature("V", "Landroid/os/Bundle;") }
         check(!onCreate.isStatic && onCreate.implementation != null)
@@ -233,7 +405,10 @@ val microg = bytecodePatch(
         val installAccountClick = resolveAccountClick()
         val runtime = resolveRuntime()
 
-        injectSymbols(aang.symbols + runtime.symbols)
+        checkGmsFields()
+        injectSymbols(aang.symbols + runtime.symbols + names.receiverClasses)
+        hookApplication(names.applicationType)
+        hookReceiverState(names.receiverClasses.values)
         mutable(onCreate).addInstructions(0, """
             invoke-static/range {p0 .. p0}, Lapp/antigravitypatch/Accounts;->initialize(Landroid/content/Context;)V
             invoke-static/range {p0 .. p0}, Lapp/antigravitypatch/MicrogPermissions;->onCreate(Landroid/app/Activity;)V
@@ -242,7 +417,8 @@ val microg = bytecodePatch(
         aang.install()
         installAccountClick()
         runtime.install()
-        redirectStrings(redirects)
+        redirectCloneStrings(names.redirects)
+        redirectGmsStrings()
     }
 }
 

@@ -34,7 +34,7 @@ java -cp tools/r8.jar com.android.tools.r8.D8 --release --min-api 26 \
 cat > "$stage/manifest" <<'MANIFEST'
 Manifest-Version: 1.0
 Name: Antigravity microG patches
-Version: 0.2.1
+Version: 0.3.0
 Author: ryuya0124
 Source: https://github.com/ryuya0124/antigravity-microg-patches
 Patcher-Version: 2.5.0
