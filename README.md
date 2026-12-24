@@ -2,44 +2,45 @@
 
 [日本語](#日本語) · [English](#english)
 
+[![Morphe Managerに追加 / Add to Morphe Manager](docs/assets/add-to-morphe-manager.svg)](https://morphe.software/add-source?github=ryuya0124/antigravity-microg-patches)
+
 ## 日本語
 
-Android 版 Antigravity を **通常配布版の microG RE** で使うための Morphe パッチです。安定版 **v0.1.0** では起動時にロゴが消えるまでの待ち時間を短縮しました。元のアプリも引き続き使えます。
+Android 版 Antigravity を **通常配布版の microG RE** で使うための Morphe パッチです。安定版 **v0.2.0** は端末ごとに異なる APK に対応し、Android 端末だけでパッチを適用できます。
 
 ### 主な特徴
 
-- 通常配布版の microG RE をそのまま使えます。専用のフォークは不要です。
-- Android arm64 実機で、Google アカウントの選択、OAuth2 認可、ログイン状態の維持、チャットの送信と応答の受信を確認しました。
-- 起動からメイン画面が表示されるまでの時間は、実測で約 6〜7 秒から **1 秒未満** に短縮されました。Android のアプリ最適化後は約 0.4 秒です。
-- **Antigravity (Morphe)** は別パッケージ（`com.google.android.apps.antigravity.morphe`）としてインストールされ、元のアプリと共存できます。
+- microG RE の専用フォークは不要です。Android の arm64 実機で、Google アカウントでのログインとチャットの送受信を確認しました。アプリを開き直してもログイン状態は維持されます。
+- 起動からメイン画面の表示までの時間は、実測で約 6〜7 秒から **1 秒未満** に短縮されました。Android のアプリ最適化後は約 0.4 秒です。
+- **Antigravity (Morphe)** は別アプリとしてインストールされるため、元の Antigravity と共存できます。
 
 ### 対応環境
 
-- Android 14 以降の arm64 端末
-- Antigravity `2026.12.18.1048586977`（バージョンコード `1000000144`）
-- 通常配布版の microG RE（7.6.2 / 7.6.3-dev.6 など）
+- Android 14 以降、通常配布版の microG RE（7.6.2 / 7.6.3-dev.6 など）
+- Morphe Manager で選べるのは Antigravity **`2026.12.18.1048586977`** のみです。
+- このバージョンなら、`arm64-v8a`（`1000000144`）や `x86_64`（`1000000145`）など、すべての ABI・バージョンコードで単体 APK と分割 APK の両方に対応します。
+- Android 版 Morphe Manager 2.12.0 以降、または Morphe Desktop。Android 版 2.12.0 で端末上のパッチ適用と生成したアプリの起動を確認しました。
 
-### ダウンロード（v0.1.0）
+### Android での導入手順
 
-[MPP をダウンロード](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.1.0/antigravity-microg-patches-0.1.0.mpp) · [リリースページ](https://github.com/ryuya0124/antigravity-microg-patches/releases/tag/v0.1.0) · [Morphe 用 JSON](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.1.0/patches-bundle.json)
+アプリ本体は配布していません。対象バージョンの APK を未改変の状態でご用意ください。分割 APK の場合は、同じインストールで使われたファイル一式が必要です。
 
-アプリ本体は配布していません。上記バージョンの Antigravity APK を未改変の状態でご用意ください。
+1. Android 端末に Morphe Manager と通常配布版の microG RE をインストールし、microG RE を有効にします。
+2. 端末でこのページ上部の **Add to Morphe Manager** をタップして、パッチの配布元を登録します。
+3. Morphe Manager で Antigravity `2026.12.18.1048586977` を選び、用意した APK を開きます。
+4. **Antigravity microG support** が選択されていることを確認し、パッチを適用して、生成されたアプリをインストールします。
+5. **Antigravity (Morphe)** を開き、初回の案内に従ってアカウントへのアクセスを許可します。
+6. **Sign In** をタップし、microG RE で Google アカウントを選択または追加して、画面の案内に従います。
 
-### Morphe での導入手順
+起動後の約 5 秒間はバックグラウンドで初期化が続きます。その間に最初の通信を行うと数秒待つことがありますが、初期化が終わると通信は自動で始まります。
 
-1. 端末に通常配布版の microG RE をインストールし、有効にします。
-2. ダウンロードした MPP ファイルを Morphe に読み込みます。JSON を使う場合は、上の **Morphe 用 JSON** のリンクをコピーし、パッチの配布元として登録します。
-3. Morphe で対象の Antigravity APK を開き、**Antigravity microG support** が選択されていることを確認します。
-4. パッチを適用し、作成されたアプリを端末にインストールします。元のアプリは削除する必要がありません。
-5. **Antigravity (Morphe)** を起動し、初回の案内に従ってアカウントへのアクセスを許可します。
-6. **Sign In** をタップします。microG RE で Google アカウントを選択または追加し、画面の案内に従ってアクセスを許可します。
+### ダウンロード（v0.2.0）
 
-### 利用時の補足
+[MPP をダウンロード](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.2.0/antigravity-microg-patches-0.2.0.mpp) · [リリースページ](https://github.com/ryuya0124/antigravity-microg-patches/releases/tag/v0.2.0) · [Morphe 用 JSON](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.2.0/patches-bundle.json)
 
-- メイン画面はすぐに表示されますが、起動から約 5 秒間はバックグラウンドで初期化が続きます。その間に最初の通信を行うと、数秒待つことがあります。初期化が終わると通信は自動で始まります。
-- Android 版 Morphe Manager での直接パッチ適用は未確認です。うまくいかない場合は Morphe Desktop をお使いください。
+手動で登録する場合は、MPP ファイルを読み込むか、**Morphe 用 JSON** のリンクをコピーして配布元に追加します。Morphe Desktop でも MPP を読み込んでパッチを適用できます。
 
-[実機での検証結果と起動時間](TESTING.md) · [ビルドと開発手順](DEVELOPMENT.md)
+[検証結果と起動時間](TESTING.md) · [ビルドと開発手順](DEVELOPMENT.md)
 
 本プロジェクトは非公式で、Google とは関係ありません。
 
@@ -47,41 +48,40 @@ Android 版 Antigravity を **通常配布版の microG RE** で使うための 
 
 ## English
 
-This Morphe patch lets you run Antigravity on Android with **stock microG RE**. The **v0.1.0** stable release shortens the wait at the startup logo. You can keep using the original app alongside the patched version.
+This Morphe patch lets you run Antigravity on Android with **stock microG RE**. The **v0.2.0** stable release supports APK variants for different devices. You can apply the patch entirely on Android.
 
 ### Features
 
-- Works with stock microG RE. No microG fork is required.
-- Testing on a physical Android arm64 device confirmed Google account selection, OAuth2 authorization, persistent sign-in, and sending and receiving chat messages.
+- No microG fork is required. On a physical arm64 Android device, we signed in with a Google account and sent and received chat messages. We stayed signed in after relaunching the app.
 - The main screen appeared in **under a second**, down from about 6–7 seconds. After Android app optimization, it appeared in about 0.4 seconds.
-- **Antigravity (Morphe)** installs as a separate package (`com.google.android.apps.antigravity.morphe`) alongside the original app.
+- **Antigravity (Morphe)** installs alongside the original Antigravity app.
 
 ### Requirements
 
-- An arm64 device running Android 14 or later
-- Antigravity `2026.12.18.1048586977` (version code `1000000144`)
-- Stock microG RE (for example, 7.6.2 or 7.6.3-dev.6)
+- Android 14 or later and stock microG RE (for example, 7.6.2 or 7.6.3-dev.6)
+- Morphe Manager only lets you select Antigravity **`2026.12.18.1048586977`**.
+- This version supports standalone and split APKs for any ABI and version code, including `arm64-v8a` (`1000000144`) and `x86_64` (`1000000145`).
+- Morphe Manager 2.12.0 or later for Android, or Morphe Desktop. We applied the patch directly on Android with Morphe Manager 2.12.0 and successfully launched the resulting app.
 
-### Downloads (v0.1.0)
+### Setup on Android
 
-[Download MPP](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.1.0/antigravity-microg-patches-0.1.0.mpp) · [Release page](https://github.com/ryuya0124/antigravity-microg-patches/releases/tag/v0.1.0) · [Morphe JSON](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.1.0/patches-bundle.json)
+We do not distribute the app. Supply your own unmodified standalone APK or a complete set of split APKs from a single installation of the supported version.
 
-We do not distribute the app. Supply your own unmodified Antigravity APK for the version listed above.
-
-### Setup with Morphe
-
-1. Install and enable stock microG RE on your device.
-2. Load the downloaded MPP file in Morphe. Alternatively, copy the **Morphe JSON** link above and add it as a patch source.
-3. Open the Antigravity APK in Morphe and make sure **Antigravity microG support** is selected.
-4. Apply the patch and install the resulting app on your device. You can leave the original app installed.
+1. Install Morphe Manager and stock microG RE on your Android device, then enable microG RE.
+2. On your device, tap **Add to Morphe Manager** at the top of this page to register the patch source.
+3. In Morphe Manager, select Antigravity `2026.12.18.1048586977` and open your APK.
+4. Make sure **Antigravity microG support** is selected, apply the patch, and install the resulting app.
 5. Open **Antigravity (Morphe)** and follow the first-launch prompts to grant account access.
-6. Tap **Sign In**. Select or add a Google account in microG RE and follow the prompts to authorize access.
+6. Tap **Sign In**, select or add a Google account in microG RE, and follow the prompts.
 
-### Usage notes
+Initialization continues in the background for about 5 seconds after launch. The first network request during that time may wait a few seconds and then proceed automatically.
 
-- The main screen opens while initialization continues in the background for about 5 seconds from launch. The first network request during that time may wait a few seconds and then proceed automatically.
-- Direct patching with Morphe Manager on Android is unverified. If you have trouble applying the patch, use Morphe Desktop.
+### Downloads (v0.2.0)
 
-[Device tests and startup times](TESTING.md) · [Build and development guide](DEVELOPMENT.md)
+[Download MPP](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.2.0/antigravity-microg-patches-0.2.0.mpp) · [Release page](https://github.com/ryuya0124/antigravity-microg-patches/releases/tag/v0.2.0) · [Morphe JSON](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.2.0/patches-bundle.json)
+
+For manual setup, import the MPP file or copy the **Morphe JSON** link and add it as a patch source. You can also import the MPP file in Morphe Desktop and apply the patch there.
+
+[Test results and startup times](TESTING.md) · [Build and development guide](DEVELOPMENT.md)
 
 This is an unofficial project with no affiliation to Google.

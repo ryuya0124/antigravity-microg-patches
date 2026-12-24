@@ -1,16 +1,49 @@
 # Antigravity microG patch testing
 
-[v0.1.0](#v010) passed sign-in and chat tests on a physical Android arm64 device with stock microG RE. The earlier emulator results below document the development builds.
+[v0.2.0](#v020) supports all ABI and `versionCode` variants of Antigravity `2026.12.18.1048586977`. On an ARM64 Android emulator, Morphe Manager built the patched app and it launched to Welcome / Sign In. The [v0.1.0 physical device tests](#v010) cover sign-in, chat and startup times with stock microG RE.
 
 For regression tests, keep the original app installed for comparison. Check adding an account to microG RE and authorizing Antigravity separately. Verify account selection, consent, session persistence after relaunch, and a chat round trip. Test cancellation and revocation separately. Report only anonymized outcomes and timings.
 
 ## What the patch changes
 
-- **Manifest & spoofing metadata**: Renames the package and raw resource table to `com.google.android.apps.antigravity.morphe`, removes split-APK restrictions, declares `GET_ACCOUNTS` and `app.revanced.gms.EXTENDED_ACCESS`, adds `<queries>` for `app.revanced.android.gms`, and adds microG RE's `SPOOFED_PACKAGE_NAME` (`com.google.android.apps.antigravity`) and `SPOOFED_PACKAGE_SIGNATURE` (official SHA-1 `23508e20330e66922857b7be3ad8a227a147ff11`).
-- **GMS signature & availability bypass**: Short-circuits `Lqfs;->b(Landroid/content/Context;I)I` to `0` (`SUCCESS`), `Lqft;->b(Ljava/lang/String;)Z` and `Lqft;->c(Landroid/content/pm/PackageInfo;Z)Z` to `true`, and `Lqft;->d(Ljava/lang/String;)Lqfp;` to `Lqfp;->a`. Also redirects GMS package, authority, permission, and namespaced service strings to `app.revanced.*` while preserving `com.google.android.gms.auth.GetToken` and `com.google.android.gms.auth.service.START`.
-- **GoogleAuth Aang bridge (`extension/AangBridge.java`)**: Hooks all five methods of `Lqcf;` (`clearToken`, `fetchAppRestriction`, `getAccounts`, `getToken`, `hasCapabilities`) and bridges them asynchronously to stock microG RE's `AccountContentProvider` (`app.revanced.android.gms.auth.accounts`) and `IAuthManagerService` (`app.revanced.android.gms` / `com.google.android.gms.auth.GetToken`). No microG fork is required.
-- **Permissions & account picker (`extension/MicrogPermissions.java`, `extension/Accounts.java`, `extension/Picker.java`)**: Prompts once for `GET_ACCOUNTS` and `app.revanced.gms.EXTENDED_ACCESS` on first launch when microG RE is enabled. The OneGoogle click handler at `Lfx;->onClick(Landroid/view/View;)V` routes its `AccountManager.addAccount` branch through the private `Picker` activity and forwards the selected account back to OneGoogle's original `AccountManagerCallback`. Recheck all descriptors and register counts with `scripts/discover-hooks.sh` when targeting new app versions.
-- **Fast startup (`extension/RuntimeBoot.java` & `extension/AangBridge.java`)**. The patch replaces the runtime startup call in `Lpld;->p(Labgt;)Ljava/lang/Object;` with `RuntimeBoot.startAsync`. It immediately queues QuickJS bytecode initialization (`Lmdb;->t(Llzv;)V`) as the first startup task on the existing single-threaded `agy-engine` FIFO queue, then returns control to the UI. Subsequent engine requests run in order after initialization. `AangBridge` persists account IDs in `SharedPreferences` and batches lookups for missing IDs over a shared connection. When Info-ZIP is available, the local `scripts/patch.sh` stores `classes*.dex` uncompressed (`STORED`) and runs `zipalign -p 4` on the unsigned APK.
+- **Version selection.** Morphe Manager offers only the Antigravity version listed in `AppTarget` for Android 14 and later. Omitting `versionCodes` lets the same patch handle all ABIs and version codes of that release, including standalone APKs and merged split sets.
+- **Dynamic hook resolution.** The patch locates hooks in the input DEX using string anchors from `config/hook-discovery.tsv`, method signatures and instruction patterns. It checks the required targets before rewriting bytecode and stops on missing or ambiguous matches. It writes the obfuscated class, method and field names from that APK into the 37 getters in `extension/ResolvedSymbols.java` for use by `AangBridge` and `RuntimeBoot`.
+- **Manifest and resources.** The patch renames the package and resource table to `com.google.android.apps.antigravity.morphe`, removes split requirements and adds microG RE metadata, package visibility and account permissions. It discovers app-specific provider authorities and permission names in the manifest, redirects them to the new package and updates matching strings and content URIs in the app's DEX. This also covers names unique to a particular variant.
+- **Account access.** The patch redirects Google services references to stock microG RE and adapts the app's service checks. `AangBridge` handles the five GoogleAuth calls asynchronously. `MicrogPermissions` requests account access on first launch, and the private `Picker` activity returns the selected account to the original OneGoogle callback.
+- **Fast startup.** `RuntimeBoot.startAsync` queues QuickJS initialization first on the existing single-threaded `agy-engine` queue and returns control to the UI. Later requests run in order after initialization. `AangBridge` caches account IDs and batches lookups for missing IDs over a shared connection.
+
+## v0.2.0
+
+Tested on 2026-12-24 with `antigravity-microg-patches-0.2.0.mpp` and Antigravity `2026.12.18.1048586977`.
+
+### Dynamic resolution and APK variants
+
+| Input or check | Result |
+| --- | --- |
+| Reference `arm64-v8a` APK (`versionCode=1000000144`) | 37/37 getter values matched the names used by v0.1.0. |
+| Test DEX with renamed obfuscated symbols | 37/37 getter values matched the expected names in the modified DEX. |
+| Synthetic `versionCode=1000000145` | The patch applied successfully with the same app version and a different version code. |
+| Additional provider authority and permission | Patching succeeded and both names were redirected to the new package. |
+| Duplicate anchor | The patch stopped safely when the match was ambiguous. |
+
+The `x86_64` case is covered by the synthetic variant and dynamic resolution tests. Execution on a physical `x86_64` device has not been tested.
+
+### Morphe Manager on Android
+
+On an ARM64 Android emulator, Morphe Manager 2.12.0 used its embedded JVM and Morphe Patcher 2.9.1. After importing the MPP, the version picker showed only `2026.12.18.1048586977`.
+
+| Measurement | Result |
+| --- | --- |
+| Direct on-device build | About 1.3 s, `No warnings` |
+| Heap during patching | 56 MB average, **56 MB peak**, well below 512 MB |
+| Morphe Manager main process | TOTAL PSS about 119 MB, VmHWM about 288 MB |
+| Install and launch | Installed the APK directly from Manager's output. Welcome / Sign In appeared with no errors and 0 crashes. |
+
+The heap figures measure patch execution. TOTAL PSS and VmHWM describe the Manager process separately.
+
+### Morphe Desktop CLI heap limits
+
+The CLI finished in 0.5–0.6 s at every tested heap limit from `-Xmx512m` down to `-Xmx192m`. All DEX files and `AndroidManifest.xml` were byte-for-byte identical between the `-Xmx512m` and default runs.
 
 ## v0.1.0
 

@@ -1,25 +1,32 @@
 #!/usr/bin/env bash
-# Validate a local Play installation extracted as one directory of APKs.
+# 単体 APK または同じインストールから取り出した分割 APK 一式を検証する。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${ANDROID_HOME:?Set ANDROID_HOME}"
 bt="$ANDROID_HOME/build-tools/36.0.0"
 expected=618fbe3ba053b7bc58d8b0e9899af7074af6f8a4005b4980d91d8ea842813215
-test -f local/apk/base.apk
-test -f local/apk/split_config.arm64_v8a.apk
-for part in local/apk/*.apk; do
+shopt -s nullglob
+parts=(local/apk/*.apk)
+(( ${#parts[@]} > 0 )) || { echo "No APKs in local/apk/" >&2; exit 1; }
+baseCount=0
+for part in "${parts[@]}"; do
   cert=$("$bt/apksigner" verify --print-certs "$part" | awk '/^Signer #.*certificate SHA-256 digest:/ {print $NF}')
   [[ "$cert" == "$expected" ]] || { echo "Unexpected signer for $part" >&2; exit 1; }
   info=$("$bt/aapt2" dump badging "$part" | sed -n '1p')
-  if [[ "$part" == local/apk/base.apk ]]; then
-    [[ "$info" == *"versionName='2026.12.18.1048586977'"* ]] || exit 1
+  [[ "$info" == "package: name='com.google.android.apps.antigravity' "* ]] ||
+    { echo "Wrong package for $part" >&2; exit 1; }
+  if [[ "$info" != *" split='"* ]]; then
+    baseCount=$((baseCount + 1))
   fi
-  [[ "$info" == "package: name='com.google.android.apps.antigravity' versionCode='1000000144'"* ]] ||
-    { echo "Wrong package or version for $part" >&2; exit 1; }
 done
+[[ "$baseCount" == 1 ]] || { echo "Expected exactly one base APK" >&2; exit 1; }
 bash scripts/build.sh
 cli=tools/morphe-desktop.jar
-java -cp "$cli" scripts/Merge.java local/apk build/merged.apk
+if (( ${#parts[@]} == 1 )); then
+  cp "${parts[0]}" build/merged.apk
+else
+  java -cp "$cli" scripts/Merge.java local/apk build/merged.apk
+fi
 java -jar "$cli" patch build/merged.apk -p build/antigravity.mpp --unsigned \
   -o build/unsigned.apk -r build/result.json
 jq -e '(.failedPatches | length) == 0 and (.appliedPatches | length) == 1' build/result.json >/dev/null

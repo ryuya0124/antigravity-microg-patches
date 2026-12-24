@@ -16,13 +16,15 @@ public final class RuntimeBoot {
         if (runtimeBridge == null || config == null) return original(runtimeBridge, startBlock, continuation);
         try {
             Class<?> bridge = runtimeBridge.getClass();
-            Object scheduler = Objects.requireNonNull(instanceField(bridge, "z").get(runtimeBridge));
-            Executor executor = (Executor) Objects.requireNonNull(instanceField(scheduler.getClass(), "b").get(scheduler));
-            Method start = bridge.getMethod("t", config.getClass());
-            Field currentConfig = instanceField(bridge, "h");
-            Field state = instanceField(bridge, "g");
-            Object idle = singleton("mbe");
-            Object unit = singleton("abet");
+            Object scheduler = Objects.requireNonNull(
+                    instanceField(bridge, ResolvedSymbols.schedulerField()).get(runtimeBridge));
+            Executor executor = (Executor) Objects.requireNonNull(
+                    instanceField(scheduler.getClass(), ResolvedSymbols.executorField()).get(scheduler));
+            Method start = bridge.getMethod(ResolvedSymbols.startMethod(), config.getClass());
+            Field currentConfig = instanceField(bridge, ResolvedSymbols.configField());
+            Field state = instanceField(bridge, ResolvedSymbols.stateField());
+            Object idle = singleton(ResolvedSymbols.idleClass(), ResolvedSymbols.idleField());
+            Object unit = singleton(ResolvedSymbols.unitClass(), ResolvedSymbols.unitField());
             if (Modifier.isStatic(start.getModifiers()) || start.getReturnType() != void.class
                     || currentConfig.getType() != config.getClass() || !state.getType().isInstance(idle)) {
                 throw new IllegalStateException();
@@ -74,9 +76,9 @@ public final class RuntimeBoot {
         return field;
     }
 
-    private static Object singleton(String name) throws ReflectiveOperationException {
+    private static Object singleton(String name, String fieldName) throws ReflectiveOperationException {
         Class<?> type = Class.forName(name);
-        Field field = type.getField("a");
+        Field field = type.getField(fieldName);
         if (!Modifier.isStatic(field.getModifiers()) || field.getType() != type) throw new NoSuchFieldException(name);
         return Objects.requireNonNull(field.get(null));
     }
@@ -84,7 +86,8 @@ public final class RuntimeBoot {
     /** 元の継続と中断を表す戻り値をそのまま保つ。 */
     private static Object original(Object runtimeBridge, Object startBlock, Object continuation) {
         try {
-            Method call = runtimeBridge.getClass().getMethod("k", Class.forName("abio"), Class.forName("abgt"));
+            Method call = runtimeBridge.getClass().getMethod(ResolvedSymbols.runMethod(),
+                    Class.forName(ResolvedSymbols.functionClass()), Class.forName(ResolvedSymbols.continuationClass()));
             return call.invoke(runtimeBridge, startBlock, continuation);
         } catch (Throwable failure) {
             throw new RuntimeException("ランタイムの起動処理を呼び出せませんでした。", failure);

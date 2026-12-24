@@ -40,7 +40,6 @@ public final class AangBridge {
     private static final int CLEAR_TOKEN = 2;
     private static final int GET_TOKEN_WITH_ACCOUNT = 5;
     private static final String ACCOUNT_ID_SCOPE = "^^_account_id_^^";
-    private static final String STATUS = "com.google.android.gms.common.api.Status";
     private static final Map<String, String> accountIds = new HashMap<>();
     private static final AtomicInteger recoveryRequest = new AtomicInteger();
     private static final ExecutorService workers = Executors.newFixedThreadPool(4, runnable -> {
@@ -54,10 +53,10 @@ public final class AangBridge {
     /** タスクを作れない場合だけ null を返し、本体の元の経路に戻す。 */
     private static Object async(Callable<Object> operation) {
         try {
-            Class<?> taskClass = Class.forName("qyp");
+            Class<?> taskClass = Class.forName(ResolvedSymbols.taskClass());
             Object task = taskClass.getConstructor().newInstance();
-            Method success = taskClass.getMethod("s", Object.class);
-            Method failure = taskClass.getMethod("r", Exception.class);
+            Method success = taskClass.getMethod(ResolvedSymbols.taskSuccessMethod(), Object.class);
+            Method failure = taskClass.getMethod(ResolvedSymbols.taskFailureMethod(), Exception.class);
             workers.execute(() -> {
                 Method complete;
                 Object result;
@@ -86,11 +85,13 @@ public final class AangBridge {
 
     private static Exception authError(int code, String message, PendingIntent recovery)
             throws ReflectiveOperationException {
-        Class<?> statusClass = Class.forName(STATUS);
-        Object status = statusClass.getConstructor(int.class, String.class, PendingIntent.class, Class.forName("qev"))
+        Class<?> statusClass = Class.forName(ResolvedSymbols.statusClass());
+        Object status = statusClass.getConstructor(int.class, String.class, PendingIntent.class,
+                        Class.forName(ResolvedSymbols.statusDetailClass()))
                 .newInstance(code, message, recovery, null);
-        // 本体の jyw.c は qbu を受け取ると復旧用 PendingIntent を直ちに参照する。
-        return (Exception) Class.forName(recovery != null ? "qbu" : "qbi")
+        // 本体は復旧可能な例外を受け取ると PendingIntent を直ちに参照する。
+        return (Exception) Class.forName(recovery != null
+                ? ResolvedSymbols.recoverableExceptionClass() : ResolvedSymbols.authExceptionClass())
                 .getConstructor(statusClass).newInstance(status);
     }
 
@@ -125,17 +126,17 @@ public final class AangBridge {
 
     public static Object getAccounts(Context context, Object request) {
         return async(() -> {
-            boolean includeRestricted = (boolean) field(request, "d");
-            String type = (String) field(request, "a");
+            boolean includeRestricted = (boolean) field(request, ResolvedSymbols.includeRestrictedField());
+            String type = (String) field(request, ResolvedSymbols.accountTypeField());
             List<Object> accounts = new ArrayList<>();
             if ((Accounts.TYPE.equals(type) || "com.google".equals(type)) && Accounts.available(context)) {
-                Constructor<?> googleAccount = Class.forName("qbq")
+                Constructor<?> googleAccount = Class.forName(ResolvedSymbols.googleAccountClass())
                         .getConstructor(String.class, String.class, String.class);
                 for (Map.Entry<Account, String> entry : lookupAccountIds(context, null).entrySet()) {
                     accounts.add(googleAccount.newInstance(entry.getValue(), Accounts.TYPE, entry.getKey().name));
                 }
             }
-            return Class.forName("qbm").getConstructor(List.class, List.class)
+            return Class.forName(ResolvedSymbols.accountsResponseClass()).getConstructor(List.class, List.class)
                     .newInstance(accounts, includeRestricted ? Collections.emptyList() : null);
         });
     }
@@ -235,12 +236,12 @@ public final class AangBridge {
     }
 
     private static Account resolveAccount(Context context, Object request) throws ReflectiveOperationException {
-        Object account = field(request, "a");
+        Object account = field(request, ResolvedSymbols.tokenAccountField());
         if (account != null) {
-            String name = (String) field(account, "c");
+            String name = (String) field(account, ResolvedSymbols.accountNameField());
             return name == null || name.isEmpty() ? null : new Account(name, Accounts.TYPE);
         }
-        String id = (String) field(request, "b");
+        String id = (String) field(request, ResolvedSymbols.accountIdField());
         if (id != null && !id.isEmpty() && Accounts.available(context)) {
             return lookupAccountIds(context, id).keySet().stream().findFirst().orElse(null);
         }
@@ -257,15 +258,15 @@ public final class AangBridge {
 
     @SuppressWarnings("unchecked")
     private static String scope(Object request) throws ReflectiveOperationException {
-        List<String> oauth = (List<String>) field(request, "c");
+        List<String> oauth = (List<String>) field(request, ResolvedSymbols.oauthScopesField());
         if (oauth != null && !oauth.isEmpty()) return formatScope("oauth2:", oauth);
-        List<String> tokenIds = (List<String>) field(request, "f");
+        List<String> tokenIds = (List<String>) field(request, ResolvedSymbols.tokenIdsField());
         if (tokenIds != null && !tokenIds.isEmpty()) {
             return formatScope("audience:server:client_id:", tokenIds.subList(0, 1));
         }
-        List<String> urls = (List<String>) field(request, "d");
+        List<String> urls = (List<String>) field(request, ResolvedSymbols.webLoginUrlsField());
         if (urls != null && !urls.isEmpty()) return formatScope("weblogin:", urls);
-        List<String> client = (List<String>) field(request, "e");
+        List<String> client = (List<String>) field(request, ResolvedSymbols.clientScopesField());
         return client == null ? "" : formatScope("", client);
     }
 
@@ -277,11 +278,12 @@ public final class AangBridge {
             if (account == null) throw authError(49509, "Account not found", null);
 
             Bundle extras = callerExtras(context);
-            extras.putBoolean("handle_notification", (boolean) field(request, "i"));
-            int delegationType = (int) field(request, "g");
+            extras.putBoolean("handle_notification",
+                    (boolean) field(request, ResolvedSymbols.handleNotificationField()));
+            int delegationType = (int) field(request, ResolvedSymbols.delegationTypeField());
             if (delegationType != 0) {
                 extras.putInt("delegation_type", delegationType);
-                extras.putString("delegatee_user_id", (String) field(request, "h"));
+                extras.putString("delegatee_user_id", (String) field(request, ResolvedSymbols.delegateeIdField()));
             }
             Bundle result;
             try {
@@ -319,16 +321,17 @@ public final class AangBridge {
                 details.setClassLoader(context.getClassLoader());
                 Object data = details.getParcelable("TokenData");
                 if (data != null) {
-                    expiration = (Long) field(data, "c");
-                    scopes = (List<?>) field(data, "f");
+                    expiration = (Long) field(data, ResolvedSymbols.expirationField());
+                    scopes = (List<?>) field(data, ResolvedSymbols.grantedScopesField());
                 }
             }
         } catch (ReflectiveOperationException | RuntimeException ignored) {
             // 付加情報を復元できない場合も、取得済みのトークンは利用できる。
         }
-        Class<?> metadata = Class.forName("qbt");
+        Class<?> metadata = Class.forName(ResolvedSymbols.tokenMetadataClass());
         Object details = metadata.getConstructor(Long.class, List.class).newInstance(expiration, scopes);
-        return Class.forName("qbp").getConstructor(String.class, metadata).newInstance(token, details);
+        return Class.forName(ResolvedSymbols.tokenResponseClass()).getConstructor(String.class, metadata)
+                .newInstance(token, details);
     }
 
     private static Bundle callerExtras(Context context) {
