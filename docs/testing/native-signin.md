@@ -65,3 +65,7 @@ After an official release, repeat on an OS with built-in microG support as well 
 Neon compared the #4128 diff with the original APK's V3 signing certificate reported by apksigner and the permission check in #4052. The SHA-256 certificate digest matches the official Antigravity package and the entry includes ACCOUNT. This comparison applies only to the original signed package. It confirms neither a session for a re-signed app nor the service behavior after sign-in. There were no new test files in the two reviewed PR diffs. We did not install unofficial PR builds or use live credentials in these tests.
 
 The native microG acceptance checks remain open. No account session, message exchange or continued conversation after relaunch has been verified.
+
+### Official microG F-Droid channel
+
+The upstream check also uses curl to read the [microG F-Droid repository](https://microg.org/fdroid/repo/) index for the highest published version code of com.google.android.gms. This is an update indicator only. Use the normal signed distribution channel to install updates. On 2026-12-24 the index listed version 0.3.19.252432 (252432038). Its listed SHA-256 matched the local upstream APK used for the emulator tests. Neon reviewed the release variants and recommended skipping the Huawei and alternate-package builds of that same release. Those two variants were not run.
