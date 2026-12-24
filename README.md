@@ -2,9 +2,17 @@
 
 [Gemini microG patches #18](https://github.com/ryuya0124/gemini-microg-patches/issues/18) から分けた Android 向けの実験です。
 
-**確認できたのは Google のログイン画面までです。** Android 14 の検証環境で、アカウントが未登録のときに出る「Couldn't load Google Accounts」を解消しました。アカウントを追加した後の選択、ログイン完了、メッセージ送信は未確認です。通常利用向けのリリースはありません。
+**確認できたのは Google のログイン画面までです。** Android 14 の検証環境で、アカウントが未登録のときに出る「Couldn't load Google Accounts」を解消しました。アカウントを追加した後の選択、ログイン完了、メッセージ送信は未確認です。安定版はまだありません。
 
-This experimental Morphe patch lets the Android app open the microG RE sign-in flow when no microG account is visible. The original app can stay installed. Account selection after sign-in, completed authentication and sending a message are still unverified. There is no end-user release yet.
+This experimental Morphe patch lets the Android app open the microG RE sign-in flow when no microG account is visible. The original app can stay installed. Account selection after sign-in, completed authentication and sending a message are still unverified. There is no stable release yet.
+
+## プレリリース / Pre-release
+
+[MPP をダウンロード / Download MPP](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.1.0-dev.1/antigravity-microg-patches-0.1.0-dev.1.mpp) · [Morphe JSON](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.1.0-dev.1/patches-bundle.json)
+
+Android 14 以降の arm64 端末で、microG RE をインストールしてから、Morphe に MPP を読み込んでください。下記のバージョンを選び、標準の **Antigravity microG support** を適用します。分割 APK を使う場合は、下記の手順で手元のファイルを結合してパッチを適用できます。
+
+On Android 14+ arm64, install microG RE, import the MPP into Morphe and apply **Antigravity microG support** to the version below. The local build instructions also cover merging and patching a split APK set.
 
 | Tested input | Version |
 | --- | --- |
