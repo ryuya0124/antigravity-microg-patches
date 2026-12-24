@@ -25,7 +25,12 @@ cli=tools/morphe-desktop.jar
 if (( ${#parts[@]} == 1 )); then
   cp "${parts[0]}" build/merged.apk
 else
-  java -cp "$cli" scripts/Merge.java local/apk build/merged.apk
+  (
+    mergeStage=$(mktemp -d build/merge.XXXXXXXX)
+    trap 'rm -rf -- "$mergeStage"' EXIT
+    tools/kotlinc/bin/kotlinc scripts/Merge.kt -cp "$cli" -d "$mergeStage"
+    java -cp "$mergeStage:$cli:tools/kotlinc/lib/kotlin-stdlib.jar" MergeKt local/apk build/merged.apk
+  )
 fi
 java -jar "$cli" patch build/merged.apk -p build/antigravity.mpp --unsigned \
   -o build/unsigned.apk -r build/result.json
