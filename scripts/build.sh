@@ -15,9 +15,9 @@ trap 'rm -rf "$stage"' EXIT
 api=tools/morphe-desktop-api.jar
 sdk="$ANDROID_HOME/platforms/android-36/android.jar"
 mkdir -p "$stage/runtime" "$stage/dex" "$stage/tree/extensions"
-javac --release 8 -Xlint:-options -cp "$sdk" -d "$stage/runtime" extension/Accounts.java
+javac --release 8 -Xlint:-options -cp "$sdk" -d "$stage/runtime" extension/*.java
 java -cp tools/r8.jar com.android.tools.r8.D8 --min-api 34 --lib "$sdk" \
-  --output "$stage/dex" "$stage/runtime/app/antigravitypatch/Accounts.class"
+  --output "$stage/dex" "$stage/runtime/app/antigravitypatch/"*.class
 cp "$stage/dex/classes.dex" "$stage/tree/extensions/accounts.bin"
 tools/kotlinc/bin/kotlinc src -cp "$api" -d "$stage/classes.jar"
 mkdir -p "$stage/tree/META-INF/morphe"
@@ -28,7 +28,7 @@ java -cp tools/r8.jar com.android.tools.r8.D8 --release --min-api 26 \
 cat > "$stage/manifest" <<'MANIFEST'
 Manifest-Version: 1.0
 Name: Antigravity microG patches
-Version: 0.1.0-dev.1
+Version: 0.1.0-dev.2
 Author: ryuya0124
 Source: https://github.com/ryuya0124/antigravity-microg-patches
 Patcher-Version: 2.5.0

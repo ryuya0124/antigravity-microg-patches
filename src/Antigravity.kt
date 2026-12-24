@@ -8,6 +8,8 @@ import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.rawResourcePatch
 import app.morphe.patcher.patch.replaceStrings
 import app.morphe.patcher.string
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
 
 private const val original = "com.google.android.apps.antigravity"
 private const val clone = "$original.morphe"
@@ -35,6 +37,10 @@ private val manifest = rawResourcePatch {
             doc.root.setAttribute("package", clone)
             val app = doc.elements("application").single()
             app.setAndroid("label", "Antigravity (Morphe)")
+            app.addChild("activity").apply {
+                setAndroid("name", "app.antigravitypatch.Picker")
+                setAndroidBoolean("exported", false)
+            }
             val queries = doc.elements("queries").firstOrNull() ?: doc.root.addChild("queries")
             queries.addChild("package").setAndroid("name", services)
             for (node in doc.elements("*")) {
@@ -48,7 +54,7 @@ private val manifest = rawResourcePatch {
 
 val microg = bytecodePatch(
     name = "Antigravity microG support",
-    description = "Experimental: open the microG RE sign-in flow on devices without a visible microG account.",
+    description = "Preview: choose or add a microG RE account. Antigravity sign-in is not yet supported.",
     default = true
 ) {
     compatibleWith(target)
@@ -72,6 +78,22 @@ val microg = bytecodePatch(
             return-object v0
             :normal
             nop
+        """.trimIndent())
+        // Only replace the OneGoogle add-account branch, never other actions
+        // in this shared click listener. The Activity is argument 5 (including receiver).
+        val click = mutableClassDefBy(classDefBy("Lfx;")).methods.single {
+            it.toString() == "Lfx;->onClick(Landroid/view/View;)V"
+        }
+        val insns = click.implementation!!.instructions.toList()
+        val index = insns.indices.single { i ->
+            (insns[i] as? ReferenceInstruction)?.reference.toString().startsWith("Landroid/accounts/AccountManager;->addAccount(")
+        }
+        val call = insns[index] as RegisterRangeInstruction
+        check(call.registerCount == 8 && insns[index + 1].opcode.toString() == "RETURN_VOID")
+        val parent = call.startRegister + 5
+        click.addInstructions(index, """
+            invoke-static/range {v$parent .. v$parent}, Lapp/antigravitypatch/Accounts;->choose(Landroid/app/Activity;)V
+            return-void
         """.trimIndent())
         val count = replaceStrings(redirects.keys.map { string(it) }) { _, _, value -> redirects[value] }
         check(count > 0)

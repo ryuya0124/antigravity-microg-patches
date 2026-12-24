@@ -1,32 +1,53 @@
 # Antigravity microG patches
 
-[Gemini microG patches #18](https://github.com/ryuya0124/gemini-microg-patches/issues/18) から分けた Android 向けの実験です。
+[日本語](#日本語) · [English](#english)
 
-**確認できたのは Google のログイン画面までです。** Android 14 の検証環境で、アカウントが未登録のときに出る「Couldn't load Google Accounts」を解消しました。アカウントを追加した後の選択、ログイン完了、メッセージ送信は未確認です。安定版はまだありません。
+## 日本語
 
-This experimental Morphe patch lets the Android app open the microG RE sign-in flow when no microG account is visible. The original app can stay installed. Account selection after sign-in, completed authentication and sending a message are still unverified. There is no stable release yet.
+> **解析中のため、まだ通常利用できません。** 検証環境では microG への Google ログインに成功しましたが、Antigravity へのログインは完了せず、メッセージも送信できません。
 
-## プレリリース / Pre-release
+Android 版 Antigravity を microG 環境で動かすための実験的な Morphe パッチです。v0.1.0-dev.2 では、Android 標準の画面で登録済みの microG アカウントを選択できます。
 
-[MPP をダウンロード / Download MPP](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.1.0-dev.1/antigravity-microg-patches-0.1.0-dev.1.mpp) · [Morphe JSON](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.1.0-dev.1/patches-bundle.json)
+対象は Android 14 以降の arm64 端末と Antigravity **2026.12.18.1048586977**（1000000144）です。検証には microG RE 7.6.2 を使用しました。
 
-Android 14 以降の arm64 端末で、microG RE をインストールしてから、Morphe に MPP を読み込んでください。下記のバージョンを選び、標準の **Antigravity microG support** を適用します。分割 APK を使う場合は、下記の手順で手元のファイルを結合してパッチを適用できます。
+### ダウンロードと Morphe での導入手順
 
-On Android 14+ arm64, install microG RE, import the MPP into Morphe and apply **Antigravity microG support** to the version below. The local build instructions also cover merging and patching a split APK set.
+[MPP をダウンロード](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.1.0-dev.2/antigravity-microg-patches-0.1.0-dev.2.mpp) · [プレリリース](https://github.com/ryuya0124/antigravity-microg-patches/releases/tag/v0.1.0-dev.2) · [Morphe 用 JSON](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.1.0-dev.2/patches-bundle.json)
 
-| Tested input | Version |
-| --- | --- |
-| Antigravity for Android | 2026.12.18.1048586977 (1000000144), arm64-v8a |
-| Emulator | Android 14 (API 34), AOSP |
-| microG RE | 7.6.2 |
-| Morphe Desktop | 2.8.0 |
+アプリ本体は配布していません。対象バージョンの元の APK をご用意ください。Android 版 Morphe Manager での適用は未確認です。
 
-## Local build
+1. Android 14 以降の arm64 端末に microG RE をインストールします。
+2. ダウンロードした MPP ファイルを Morphe に読み込みます。
+3. 対象バージョンの Antigravity を選び、標準で選択されている **Antigravity microG support** を確認します。
+4. パッチを適用して端末へインストールします。元の Antigravity アプリを削除する必要はありません。
+5. **Antigravity (Morphe)** を開いて **Sign In** をタップします。アカウントがない場合は microG の追加画面が開きます。
 
-Use a disposable Android test environment. Install JDK 21, Bash, jq, curl, unzip, shasum and Android SDK platform 36 with build-tools 36.0.0. Set ANDROID_HOME to the SDK path. Run from the project root.
+### 関連情報
 
-- Build the experimental bundle with `scripts/build.sh`. The output is `build/antigravity.mpp`.
-- To reproduce the local test, put the unmodified APKs from your installation in `local/apk/`. Include base.apk, split_config.arm64_v8a.apk and the matching language and density splits. Run `scripts/patch.sh` to check the signer and version, merge the split set, build and patch it. The output is `build/unsigned.apk`.
-- Align and sign locally with your own test key. The clone uses `com.google.android.apps.antigravity.morphe`. Do not upload the APKs, account information or keys.
+検証結果や未解決の課題は [TESTING.md](TESTING.md)、技術的な詳細は [DEVELOPMENT.md](DEVELOPMENT.md) をご覧ください。本プロジェクトは非公式の独立した取り組みであり、Google とは関係ありません。
 
-See [test notes and open work](TESTING.md). This independent project is not affiliated with Google. The MIT license covers the patch sources. The manifest utilities and patch index builder come from [Gemini microG patches](https://github.com/ryuya0124/gemini-microg-patches). Third-party tools and Android apps retain their own licenses.
+---
+
+## English
+
+> **Still under investigation. This preview is not ready for everyday use.** We signed in to Google through microG, but could not complete Antigravity sign-in or send messages.
+
+This experimental Morphe patch explores running Antigravity on Android with microG. In v0.1.0-dev.2 you can choose an existing microG account through Android’s system account picker.
+
+The preview targets Android 14+ arm64 devices and Antigravity **2026.12.18.1048586977** (1000000144). We used microG RE 7.6.2 for testing.
+
+### Downloads and Morphe setup
+
+[Download MPP](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.1.0-dev.2/antigravity-microg-patches-0.1.0-dev.2.mpp) · [Pre-release](https://github.com/ryuya0124/antigravity-microg-patches/releases/tag/v0.1.0-dev.2) · [Morphe JSON](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.1.0-dev.2/patches-bundle.json)
+
+Supply your own original Antigravity APK. We do not distribute the app. Patching with Morphe Manager on Android is unverified.
+
+1. Install microG RE on an Android 14+ arm64 device.
+2. Open Morphe and load the downloaded MPP file.
+3. Choose your own unmodified Antigravity input file for the target version above and select the default **Antigravity microG support** patch.
+4. Apply the patch and install the output app without removing the original Antigravity app.
+5. Open **Antigravity (Morphe)** and tap **Sign In**. If no account exists, microG opens its Add Account screen.
+
+### Technical details
+
+Read [TESTING.md](TESTING.md) for current test notes and open issues, and [DEVELOPMENT.md](DEVELOPMENT.md) for technical details. This independent project is not affiliated with Google.
