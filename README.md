@@ -11,7 +11,7 @@ Android 版 Antigravity 用の Morphe パッチです。安定版 **v0.3.0** で
 ### 主な特徴
 
 - 特別な設定やパッチオプションは不要です。両方がインストールされている場合は、**Morphe MicroG 8.0+ を優先**します。
-- **7.x から 8.0+ に移行しても、パッチの再適用は不要です。** Antigravity (Morphe) を再起動すると自動で切り替わります。初回のみ、8.0+ 用のアカウントアクセス権限を確認する画面が表示されます。
+- **v0.3.0 でパッチを適用しておけば、あとから 7.x → 8.0+ へ移行しても再パッチは不要です。** Antigravity (Morphe) を再起動すると自動で切り替わります（初回のみ 8.0+ 用のアカウントアクセス権限確認が表示されます）。※v0.2.1 以前から 8.0+ へ移行する場合は、一度 v0.3.0 でパッチを適用し直してください。
 - 起動からメイン画面の表示までの時間は、実測で約 6〜7 秒から **1 秒未満** に短縮されました。
 - **Antigravity (Morphe)** は別アプリとしてインストールされるため、元の Antigravity と共存できます。
 
@@ -54,7 +54,7 @@ This Morphe patch lets you run Antigravity on Android. In the **v0.3.0** stable 
 ### Features
 
 - No special settings or patch options are needed. If both are installed, **Morphe MicroG 8.0+ takes priority**.
-- **No need to reapply the patch when moving from 7.x to 8.0+.** Restart Antigravity (Morphe) to switch automatically. You'll see a one-time prompt for account access through 8.0+.
+- **Once patched with v0.3.0, you won't need to repatch when upgrading from 7.x to 8.0+ later.** Restart Antigravity (Morphe) to switch automatically (a one-time permission prompt for 8.0+ will appear). *If you are upgrading from v0.2.1 or earlier, patch once with v0.3.0 first.*
 - The main screen opens in **under a second**, down from about 6–7 seconds.
 - **Antigravity (Morphe)** installs alongside the original Antigravity app.
 
