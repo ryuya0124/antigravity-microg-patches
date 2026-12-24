@@ -12,7 +12,7 @@ Android 版 Antigravity 用の Morphe パッチです。安定版 **v0.3.0** で
 
 - 特別な設定やパッチオプションは不要です。両方がインストールされている場合は、**Morphe MicroG 8.0+ を優先**します。
 - **7.x から 8.0+ に移行しても、パッチの再適用は不要です。** Antigravity (Morphe) を再起動すると自動で切り替わります。初回のみ、8.0+ 用のアカウントアクセス権限を確認する画面が表示されます。
-- 起動からメイン画面の表示までの時間は、実測で約 6〜7 秒から **1 秒未満** に短縮されました。Morphe MicroG `8.0.0-dev.1` でのコールド起動では **0.29 秒** でした。
+- 起動からメイン画面の表示までの時間は、実測で約 6〜7 秒から **1 秒未満** に短縮されました。
 - **Antigravity (Morphe)** は別アプリとしてインストールされるため、元の Antigravity と共存できます。
 
 ### 対応環境
@@ -33,17 +33,7 @@ Android 版 Antigravity 用の Morphe パッチです。安定版 **v0.3.0** で
 5. **Antigravity (Morphe)** を開き、初回の案内に従ってアカウントへのアクセスを許可します。
 6. **Sign In** をタップし、表示された画面で Google アカウントを選択または追加して、案内に従います。
 
-起動後の約 5 秒間はバックグラウンドで初期化が続きます。その間に最初の通信を行うと数秒待つことがありますが、初期化が終わると通信は自動で始まります。
-
-### 実機でのログイン検証
-
-[Android arm64 実機でのテスト](TESTING.md#v030)では、Morphe MicroG `8.0.0-dev.1` を通じて実際の Google アカウントでログインできました。
-
-- **microG RE `7.6.2` からの移行後**、同じ APK を再起動すると、Morphe MicroG に自動で切り替わり、`app.morphe.gms.EXTENDED_ACCESS` の初回権限確認ダイアログが表示されました。
-- **アプリデータの初期化後**、アカウントを選択すると、`aicode` を含む 6 スコープの OAuth2 トークンが発行され、ログインとオンボーディングが完了しました。
-- **コールド起動後もログイン状態を維持**しました。起動から最初の画面表示（`Displayed`）まで 0.25 秒、メイン画面の表示まで **0.29 秒** でした。クラッシュ、`SERVICE_INVALID`、エラーログはいずれも 0 件でした。
-
-8.0 でのプッシュ通知の受信は未確認です。[microG RE 7.x での実機テスト](TESTING.md#v010)では、ログイン状態の維持とチャットの送受信も確認しました。
+起動後の約 5 秒間はバックグラウンドで初期化が続きます。その間に最初の通信を行うと数秒待つことがありますが、初期化が終わると通信は自動で始まります。Morphe MicroG 8.0 でのプッシュ通知の受信は今後の確認予定です。
 
 ### ダウンロード（v0.3.0）
 
@@ -65,7 +55,7 @@ This Morphe patch lets you run Antigravity on Android. In the **v0.3.0** stable 
 
 - No special settings or patch options are needed. If both are installed, **Morphe MicroG 8.0+ takes priority**.
 - **No need to reapply the patch when moving from 7.x to 8.0+.** Restart Antigravity (Morphe) to switch automatically. You'll see a one-time prompt for account access through 8.0+.
-- The main screen appeared in **under a second**, down from about 6–7 seconds. On a cold start with Morphe MicroG `8.0.0-dev.1`, it appeared in **0.29 seconds**.
+- The main screen opens in **under a second**, down from about 6–7 seconds.
 - **Antigravity (Morphe)** installs alongside the original Antigravity app.
 
 ### Requirements
@@ -86,17 +76,7 @@ We do not distribute the app. Supply your own unmodified standalone APK or a com
 5. Open **Antigravity (Morphe)** and follow the first-launch prompts to grant account access.
 6. Tap **Sign In**, select or add a Google account on the screen that opens, and follow the prompts.
 
-Initialization continues in the background for about 5 seconds after launch. The first network request during that time may wait a few seconds and then proceed automatically.
-
-### Sign-in on a physical device
-
-[Tests on a physical arm64 Android device](TESTING.md#v030) confirmed that we could sign in with a real Google account using Morphe MicroG `8.0.0-dev.1`.
-
-- **After migrating the account from microG RE `7.6.2`**, we relaunched the same APK. It switched to Morphe MicroG automatically and showed the first-time permission prompt for `app.morphe.gms.EXTENDED_ACCESS`.
-- **After clearing app data**, we selected the account, received an OAuth2 token for six scopes including `aicode`, and completed sign-in and onboarding.
-- **We stayed signed in after a cold start.** Android reported the first frame (`Displayed`) at 0.25 seconds and the main screen mounted at **0.29 seconds**. We recorded no crashes, `SERVICE_INVALID` errors or error log entries.
-
-Push notification delivery on 8.0 remains unverified. [Earlier tests with microG RE 7.x](TESTING.md#v010) also confirmed that we stayed signed in and could send and receive chat messages.
+Initialization continues in the background for about 5 seconds after launch. The first network request during that time may wait a few seconds and then proceed automatically. Push notifications on Morphe MicroG 8.0+ are still being verified.
 
 ### Downloads (v0.3.0)
 
