@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-24T14:14:43",
-  "version": "0.2.0",
+  "created_at": "2026-12-24T14:32:49",
+  "version": "0.2.1",
   "description": "Run Antigravity on Android with stock microG RE (no microG fork required), faster startup, and multi-variant support.",
-  "download_url": "https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.2.0/antigravity-microg-patches-0.2.0.mpp",
-  "page_url": "https://github.com/ryuya0124/antigravity-microg-patches/releases/tag/v0.2.0"
+  "download_url": "https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.2.1/antigravity-microg-patches-0.2.1.mpp",
+  "page_url": "https://github.com/ryuya0124/antigravity-microg-patches/releases/tag/v0.2.1"
 }

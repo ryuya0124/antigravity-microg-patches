@@ -6,7 +6,7 @@
 
 ## 日本語
 
-Android 版 Antigravity を **通常配布版の microG RE** で使うための Morphe パッチです。安定版 **v0.2.0** は端末ごとに異なる APK に対応し、Android 端末だけでパッチを適用できます。
+Android 版 Antigravity を **通常配布版の microG RE** で使うための Morphe パッチです。安定版 **v0.2.1** は端末ごとに異なる APK に対応し、Android 端末だけでパッチを適用できます。
 
 ### 主な特徴
 
@@ -34,9 +34,9 @@ Android 版 Antigravity を **通常配布版の microG RE** で使うための 
 
 起動後の約 5 秒間はバックグラウンドで初期化が続きます。その間に最初の通信を行うと数秒待つことがありますが、初期化が終わると通信は自動で始まります。
 
-### ダウンロード（v0.2.0）
+### ダウンロード（v0.2.1）
 
-[MPP をダウンロード](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.2.0/antigravity-microg-patches-0.2.0.mpp) · [リリースページ](https://github.com/ryuya0124/antigravity-microg-patches/releases/tag/v0.2.0) · [Morphe 用 JSON](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.2.0/patches-bundle.json)
+[MPP をダウンロード](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.2.1/antigravity-microg-patches-0.2.1.mpp) · [リリースページ](https://github.com/ryuya0124/antigravity-microg-patches/releases/tag/v0.2.1) · [Morphe 用 JSON](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.2.1/patches-bundle.json)
 
 手動で登録する場合は、MPP ファイルを読み込むか、**Morphe 用 JSON** のリンクをコピーして配布元に追加します。Morphe Desktop でも MPP を読み込んでパッチを適用できます。
 
@@ -48,7 +48,7 @@ Android 版 Antigravity を **通常配布版の microG RE** で使うための 
 
 ## English
 
-This Morphe patch lets you run Antigravity on Android with **stock microG RE**. The **v0.2.0** stable release supports APK variants for different devices. You can apply the patch entirely on Android.
+This Morphe patch lets you run Antigravity on Android with **stock microG RE**. The **v0.2.1** stable release supports APK variants for different devices. You can apply the patch entirely on Android.
 
 ### Features
 
@@ -76,9 +76,9 @@ We do not distribute the app. Supply your own unmodified standalone APK or a com
 
 Initialization continues in the background for about 5 seconds after launch. The first network request during that time may wait a few seconds and then proceed automatically.
 
-### Downloads (v0.2.0)
+### Downloads (v0.2.1)
 
-[Download MPP](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.2.0/antigravity-microg-patches-0.2.0.mpp) · [Release page](https://github.com/ryuya0124/antigravity-microg-patches/releases/tag/v0.2.0) · [Morphe JSON](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.2.0/patches-bundle.json)
+[Download MPP](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.2.1/antigravity-microg-patches-0.2.1.mpp) · [Release page](https://github.com/ryuya0124/antigravity-microg-patches/releases/tag/v0.2.1) · [Morphe JSON](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.2.1/patches-bundle.json)
 
 For manual setup, import the MPP file or copy the **Morphe JSON** link and add it as a patch source. You can also import the MPP file in Morphe Desktop and apply the patch there.
 

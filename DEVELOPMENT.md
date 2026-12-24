@@ -9,7 +9,7 @@ Use a disposable Android test environment. Install JDK 21, Bash, jq, curl, unzip
 - Run `scripts/build.sh` to build `build/antigravity.mpp`. Check `build/list.txt` for the default **Antigravity microG support** patch and the supported Antigravity version.
 - The build uses the Kotlin compiler and D8 pinned in `tools.lock.json`. Antigravity obfuscates its Kotlin runtime, so `scripts/CheckRuntimeDex.kt` uses dexlib2 to reject Kotlin runtime references in `extensions/accounts.bin`. Only the `kotlin.Metadata` annotation is allowed.
 - With Android SDK platform 34 installed, run `scripts/test-native-binding.sh --build-only` after the first build to compile `tests/native-binding/BindingTest.kt` and run the same DEX check. This mode needs no device and removes its temporary files on exit.
-- Morphe Manager allows only versions explicitly listed in `AppTarget` in `src/Antigravity.kt`. For v0.2.0, the only target is `2026.12.18.1048586977` on Android 14 or later (`minSdk = 34`). Leave `versionCodes` unset to accept all ABIs and `versionCode` variants of that version.
+- Morphe Manager allows only versions explicitly listed in `AppTarget` in `src/Antigravity.kt`. For v0.2.1, the only target is `2026.12.18.1048586977` on Android 14 or later (`minSdk = 34`). Leave `versionCodes` unset to accept all ABIs and `versionCode` variants of that version.
 - Put one unmodified standalone APK or a complete split set from a single installation in `local/apk/`. Run `scripts/patch.sh` to check the signer and package name of every APK, merge splits if present, build the bundle and produce `build/unsigned.apk`. The patch stops if the required DEX structures are missing or ambiguous.
 - With Info-ZIP `zip` installed, `scripts/patch.sh` stores the DEX files uncompressed and runs `zipalign -p 4` on the local unsigned APK. This step leaves the MPP unchanged. If `zip` is unavailable, align the APK manually before signing. Sign locally with your own test key. The clone uses `com.google.android.apps.antigravity.morphe`. Do not upload the APKs, account information or keys.
 
@@ -17,13 +17,13 @@ Use a disposable Android test environment. Install JDK 21, Bash, jq, curl, unzip
 
 After validating `build/antigravity.mpp`, run `scripts/package.sh` without rebuilding. The script reads `Version` from the MPP manifest, copies the tested bundle unchanged, generates the Morphe JSON, and writes and verifies the checksums.
 
-For v0.2.0 the output directory is `build/release/0.2.0/`. Attach only these three files to the stable [v0.2.0 release](https://github.com/ryuya0124/antigravity-microg-patches/releases/tag/v0.2.0).
+For v0.2.1 the output directory is `build/release/0.2.1/`. Attach only these three files to the stable [v0.2.1 release](https://github.com/ryuya0124/antigravity-microg-patches/releases/tag/v0.2.1).
 
-- `antigravity-microg-patches-0.2.0.mpp`
+- `antigravity-microg-patches-0.2.1.mpp`
 - `patches-bundle.json`
 - `SHA256SUMS`
 
-Use [docs/releases/v0.2.0.md](docs/releases/v0.2.0.md) for the release notes. At release time, also copy `build/release/0.2.0/patches-bundle.json` to `patches-bundle.json` at the repository root so the README button points Morphe Manager to the same stable bundle. Check that the two JSON files are identical.
+Use [docs/releases/v0.2.1.md](docs/releases/v0.2.1.md) for the release notes. At release time, also copy `build/release/0.2.1/patches-bundle.json` to `patches-bundle.json` at the repository root so the README button points Morphe Manager to the same stable bundle. Check that the two JSON files are identical.
 
 ## Host-side hook discovery (DexKit 2.3.1)
 

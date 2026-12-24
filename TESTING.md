@@ -1,5 +1,7 @@
 # Antigravity microG patch testing
 
+[v0.2.1](#v021) covers the Kotlin migration, build checks and cold startup after an in-place update on a physical arm64 Android device.
+
 [v0.2.0](#v020) supports all ABI and `versionCode` variants of Antigravity `2026.12.18.1048586977`. On an ARM64 Android emulator, Morphe Manager built the patched app and it launched to Welcome / Sign In. The [v0.1.0 physical device tests](#v010) cover sign-in, chat and startup times with stock microG RE.
 
 For regression tests, keep the original app installed for comparison. Check adding an account to microG RE and authorizing Antigravity separately. Verify account selection, consent, session persistence after relaunch, and a chat round trip. Test cancellation and revocation separately. Report only anonymized outcomes and timings.
@@ -11,6 +13,17 @@ For regression tests, keep the original app installed for comparison. Check addi
 - **Manifest and resources.** The patch renames the package and resource table to `com.google.android.apps.antigravity.morphe`, removes split requirements and adds microG RE metadata, package visibility and account permissions. It discovers app-specific provider authorities and permission names in the manifest, redirects them to the new package and updates matching strings and content URIs in the app's DEX. This also covers names unique to a particular variant.
 - **Account access.** The patch redirects Google services references to stock microG RE and adapts the app's service checks. `AangBridge` handles the five GoogleAuth calls asynchronously. `MicrogPermissions` requests account access on first launch, and the private `Picker` activity returns the selected account to the original OneGoogle callback.
 - **Fast startup.** `RuntimeBoot.startAsync` queues QuickJS initialization first on the existing single-threaded `agy-engine` queue and returns control to the UI. Later requests run in order after initialization. `AangBridge` caches account IDs and batches lookups for missing IDs over a shared connection.
+
+## v0.2.1
+
+Tested on 2026-12-24 with Antigravity `2026.12.18.1048586977` after migrating all 9 remaining Java files in the patch extension, build scripts and tests to Kotlin.
+
+| Check | Result |
+| --- | --- |
+| Kotlin runtime references | The extension and native binding test builds automatically ran `scripts/CheckRuntimeDex.kt`. It found 0 runtime references in the extension DEX (`extensions/accounts.bin`) and 0 in the test DEX. |
+| Compatibility with v0.2.0 | 46/46 public static method signatures and 37/37 values injected into `ResolvedSymbols` matched v0.2.0. |
+| Heap limit | All DEX files and `AndroidManifest.xml` were byte-for-byte identical in the default and `-Xmx512m` builds. |
+| In-place update on a physical arm64 Android device | The user stayed signed in. On a cold start, Android reported `Displayed` at 0.32 s and the main screen mounted at **0.43 s**. We recorded 0 crashes and 0 error log entries. |
 
 ## v0.2.0
 
