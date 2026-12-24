@@ -36,3 +36,7 @@ For the two-account tests only, a disposable offline test fixture supplied the a
 On a separate diagnostic build, choosing a real account made it visible. The original reader then failed with GoogleAuth.API SERVICE_INVALID. A local diagnostic reached account selection with the real provider identifier, but the app could not open a session. An Android AccountManager request for the app's original six scopes returned UNREGISTERED_ON_API_CONSOLE. The evidence does not isolate OAuth client registration, package and signing identity, or scope eligibility. None of these probes ships in the preview.
 
 Gemini Neon reviewed the redacted findings and source. Its recommendations were to keep account selection user-initiated, handle cancellation without retries, and investigate service availability separately from OAuth registration. Confirm whether the service supports a registered third-party client and the required scopes before pursuing that integration. App sign-in and message exchange remain blocked.
+
+## Native app comparison
+
+See the [signed-out emulator matrix and reproduction steps](docs/testing/native-signin.md) for the original app on microG, microG RE and two Google Play services versions.

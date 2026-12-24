@@ -1,0 +1,67 @@
+# Native Antigravity sign-in on microG
+
+2026-12-24 · Antigravity 2026.12.18.1048586977 (1000000144), arm64. The acceptance criteria are a native app session, one non-sensitive prompt with a response, and a follow-up in the same conversation after a cold relaunch. Account visibility alone passes none of these criteria.
+
+## Evidence
+
+- The app's account reader and authorization request both use GoogleAuth.API. For this exact version the client requests the Google Auth Aang service, ID 343. The auth-success and oauth-success deep link handlers in MobileMainActivity signal pluginRefreshBus. We found no evidence that these callbacks establish an app login.
+- A service query by intent returned no matches even on a Google Play AVD where a broker log showed an actual dynamic bind. The static check in dev.2 is a conservative UI fallback. It cannot prove whether a provider implements GoogleAuth.API.
+- Querying the **microG dynamic resolver** on Android 14 returned DummyService for the Aang action in all three tested releases. The normal auth proxy action, used as a control, returned a different component. For both RE builds we checked the original and package-prefixed Aang names. These calls were isolated resolver tests, not authentication attempts.
+- Upstream [GmsService.java](https://github.com/microg/GmsCore/blob/v0.3.19.252432/play-services-basement/src/main/java/org/microg/gms/common/GmsService.java#L364) names ID 343. Its [service resolver](https://github.com/microg/GmsCore/blob/v0.3.19.252432/play-services-core/src/main/kotlin/org/microg/gms/chimera/ServiceProvider.kt#L29-L50) uses a fallback for unresolved actions. The [fallback](https://github.com/microg/GmsCore/blob/v0.3.19.252432/play-services-base/core/src/main/java/org/microg/gms/DummyService.java#L28-L36) returns API_DISABLED. The same behavior exists in [RE](https://github.com/MorpheApp/MicroG-RE/blob/7.6.3-dev.6/play-services-base/core/src/main/java/org/microg/gms/DummyService.java#L28-L36). The older GoogleAuthService (ID 224) is a separate interface.
+- [microg/GmsCore#4118](https://github.com/microg/GmsCore/issues/4118) reports API_DISABLED with the same app version on CalyxOS. The resolver result is consistent with that report. The reporter's actual bind has not been captured.
+
+## Reproduce without an account
+
+Use an isolated, booted emulator with no accounts and the original app installed. Run each test with only the stated service packages installed. These scripts print selected status fields and do not request tokens, read account names into reports, record the UI, or initiate sign-in.
+
+```sh
+scripts/check-native-signin.sh emulator-5608
+# Run one applicable microG check
+scripts/check-microg-auth-route.sh emulator-5608 com.google.android.gms
+scripts/check-microg-auth-route.sh emulator-5608 app.revanced.android.gms
+```
+
+The provider check is specific to microG. A missing debug message is inconclusive. A component other than DummyService still needs a real end-to-end test. The native UI check reads English labels and cold-starts the app.
+
+| Emulator | Provider | Native UI | GoogleAuth status |
+| --- | --- | --- | --- |
+| API 34 AOSP | None | Account loading error | SERVICE_INVALID |
+| API 34 AOSP | RE 7.6.2 only | Account loading error | SERVICE_INVALID |
+| API 34 AOSP | RE 7.6.3-dev.6 only | Account loading error | SERVICE_INVALID |
+| API 34 AOSP | microG 0.3.19.252432 + Companion 0.3.19.52225 | Account loading error | SERVICE_INVALID |
+| API 37 Google Play | Play services 26.11.36 | Update Google Play services | DEVELOPER_ERROR |
+| Same API 37 Google Play AVD | Play services 26.49.34 | Welcome, then Google account entry | No GoogleAuth error observed |
+
+On AOSP the stock app first reported a missing Play Store, or a signature mismatch with standard microG and Companion. It did not log API_DISABLED on these devices. The separate resolver check isolates a later dependency. The Google Play control uses a different Android version. Only compare Play services versions within the same AVD to isolate the impact of an update.
+
+## Google Play control procedure
+
+On the same account-free API 37 emulator, install the original matching Google Play services APK set using `adb -s emulator-5610 install-multiple -r /path/to/set/*.apk`. We used 12 files from an arrows M08, build 260400-1044288524. All 12 SHA-256 checksums matched the source. The Play Store remained at 50.7.34-31 and the Antigravity build was unchanged. Rerun the signed-out app test, then tap Sign In manually. The Google account activity opened. Skip phone number discovery and stop at the account entry screen. No credentials were entered. These APKs are not part of this repository.
+
+## What remains
+
+An earlier local clone probe returned UNREGISTERED_ON_API_CONSOLE through Android AccountManager. That is a different path. It does not establish which registration or scopes the stock client needs. A new OAuth client cannot implement a missing service. The app's requested aicode, cclog and experimentsandconfigs scopes were not found in Google's [public catalog](https://developers.google.com/identity/protocols/oauth2/scopes). This alone does not establish eligibility. See the [official Antigravity FAQ](https://antigravity.google/docs/faq/) for runtime and credential restrictions.
+
+Retest when upstream provides a compatible native authorization service. Confirm actual resolution, load accounts, complete interactive sign-in, send a harmless message and check the response. Force-stop and reopen, continue the same conversation, then verify sign-out and cancellation. Keep personal identifiers, tokens, and full logs out of reports.
+
+## Check for an upstream build
+
+Run `scripts/check-auth-upstream.sh` with authenticated GitHub CLI and jq. This read-only command lists the head revisions and merge states of [#4052](https://github.com/microg/GmsCore/pull/4052), [#4119](https://github.com/microg/GmsCore/pull/4119) and [#4128](https://github.com/microg/GmsCore/pull/4128), plus recent upstream and RE release tags. It downloads no APKs. A changed tag or merged PR calls for a fresh test. The status alone does not show that any release contains the changes.
+
+On 2026-12-24 the three PRs were open. The upstream releases checked were v0.3.19.252432, RE 7.6.2 and RE 7.6.3-dev.6. Neither of the two CI runs checked for #4052 and #4128 had downloadable artifacts. No custom microG build was installed on a user's device.
+
+### Version evidence and scope of the controls
+
+Gemini Neon reviewed the emulator observations and the public SDK information. On the Play emulator, Aang binding was visible in the broker log with Google Play services 264934035. The app reached account entry despite an empty static service query. The earlier build 261136035 showed the update prompt. The two samples do not establish a minimum acceptable version. The manifest resource `google_play_services_version` is 265120000, above the working sample. Do not use that resource as an account-entry cutoff.
+
+The tested microG version codes were 252432038 (upstream), 255070343 (RE 7.6.2), and 255070349 (RE 7.6.3-dev.6). A string search in classes.jar from Google's public Maven releases of play-services-auth-base 18.3.4, play-services-auth 22.0.0 and play-services-basement 18.12.1 found no Aang action. The 12451000 constant found for IAuthService belongs to the other action. We did not establish an Aang minimum using this sample.
+
+### Upstream follow-up
+
+Neon's recommended retest target is an official build containing both the Aang service (#4052, reviewed at `986e6e4`) and the Antigravity package entry (#4128, `6d4f9a7`). These heads diverged from the same base. The author of the alternative #4119 (`9d0fcca`) reported a successful bind without API_DISABLED on Waydroid. That report does not confirm an authenticated conversation. No upstream PR was merged into this project.
+
+After an official release, repeat on an OS with built-in microG support as well as the existing AOSP control. Record account loading separately for no account and an existing test account. Check the service used by the app and the result of sign-in separately. **The shell tests above intentionally refuse devices with accounts.** Use the native UI for the signed-in pass and do not export private logs.
+
+Neon compared the #4128 diff with the original APK's V3 signing certificate reported by apksigner and the permission check in #4052. The SHA-256 certificate digest matches the official Antigravity package and the entry includes ACCOUNT. This comparison applies only to the original signed package. It confirms neither a session for a re-signed app nor the service behavior after sign-in. There were no new test files in the two reviewed PR diffs. We did not install unofficial PR builds or use live credentials in these tests.
+
+The native microG acceptance checks remain open. No account session, message exchange or continued conversation after relaunch has been verified.
