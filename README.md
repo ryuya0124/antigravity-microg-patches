@@ -14,7 +14,7 @@ Android 版 Antigravity を microG 環境で動かすための実験的な Morph
 
 [Gemini 用パッチ](https://github.com/ryuya0124/gemini-microg-patches)では、Gemini ランチャーからパッチ済みの Google アプリを開き、microG に登録したアカウントでチャットできることを確認しています。Gemini が Antigravity と同じ署名チェックを通過したかは未確認です。
 
-Antigravity のプレビューでできるのは **アカウントの選択まで** です。別途、公式の Antigravity と検証用の microG を Android 14 エミュレーターで試しました。microG 側に公式アプリの署名情報を追加しても、Antigravity 側が Google Play 開発者サービスの署名を受け入れず、アカウントの読み込みで止まりました（`SERVICE_INVALID`）。
+Antigravity の現行プレビューが変更するのはアカウント選択画面への導線です。Gemini 用の Google アプリで行っている GMS 接続先の書き換えは、このプレビューには入っていません。確認できたのは **アカウントの選択まで** です。別途、公式の Antigravity と検証用の microG を Android 14 エミュレーターで試しました。microG 側に公式アプリの署名情報を追加しても、Antigravity 側が Google Play 開発者サービスの署名を受け入れず、アカウントの読み込みで止まりました（`SERVICE_INVALID`）。
 
 この検証用 microG は配布中の MPP に含まれていません。現時点では、microG でログインを完了できる別の手順も確認できていません。
 
@@ -48,7 +48,7 @@ The preview targets Android 14+ arm64 devices and Antigravity **2026.12.18.10485
 
 With the [Gemini patches](https://github.com/ryuya0124/gemini-microg-patches), the Gemini launcher opens the patched Google app. We verified that we could chat using a Google account registered with microG. We haven’t established whether Gemini performs the same signature check as Antigravity.
 
-The Antigravity preview currently gets as far as **account selection**. In a separate Android 14 emulator test, we used the official Antigravity app and a local build of microG. Even with Antigravity’s signing certificate listed in microG, Antigravity rejected the signature of the Google Play services package and stopped while loading accounts (`SERVICE_INVALID`).
+The current Antigravity preview changes the path to the account picker. It does not include the GMS destination changes made to the Google app for Gemini. We have verified **account selection** only. In a separate Android 14 emulator test, we used the official Antigravity app and a local build of microG. Even with Antigravity’s signing certificate listed in microG, Antigravity rejected the signature of the Google Play services package and stopped while loading accounts (`SERVICE_INVALID`).
 
 The MPP does not include this local microG build. We haven’t verified another way to complete native sign-in with microG.
 
