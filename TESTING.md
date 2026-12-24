@@ -1,11 +1,8 @@
-# Android 14 sign-in investigation
+# Antigravity microG patch testing
 
-Use a clean arm64 AOSP emulator with microG RE 7.6.2 installed and no accounts. The tested Play installation consists of base, arm64-v8a, en, ja and xxhdpi APKs. Keep the stock app installed for comparison.
+[v0.1.0](#v010) passed sign-in and chat tests on a physical Android arm64 device with stock microG RE. The earlier emulator results below document the development builds.
 
-1. Open the stock app. It shows “Couldn't load Google Accounts”. SignInViewModel reports GoogleAuth.API with SERVICE_INVALID and the Play Store dependency is missing.
-2. Redirecting package names alone produced the same error. The client requests the Aang events service. The test environment did not resolve the corresponding microG action. This does not establish which services are usable after sign-in.
-3. Build with scripts/patch.sh. Sign the result locally, install it and open Antigravity (Morphe). Confirm the welcome screen, then tap Sign In. The observed flow opens the microG Add Account activity and then the Google sign-in form. Google sign-in to microG and authorization for the Antigravity app are separate steps.
-4. Before a stable release, test the account picker after returning from Google, consent, sending a harmless message and receiving a response. Check cancel, relaunch and revocation with a test account. Do not post raw logs, screenshots of credentials or tokens.
+For regression tests, keep the original app installed for comparison. Check adding an account to microG RE and authorizing Antigravity separately. Verify account selection, consent, session persistence after relaunch, and a chat round trip. Test cancellation and revocation separately. Report only anonymized outcomes and timings.
 
 ## What the patch changes
 
@@ -13,10 +10,30 @@ Use a clean arm64 AOSP emulator with microG RE 7.6.2 installed and no accounts. 
 - **GMS signature & availability bypass**: Short-circuits `Lqfs;->b(Landroid/content/Context;I)I` to `0` (`SUCCESS`), `Lqft;->b(Ljava/lang/String;)Z` and `Lqft;->c(Landroid/content/pm/PackageInfo;Z)Z` to `true`, and `Lqft;->d(Ljava/lang/String;)Lqfp;` to `Lqfp;->a`. Also redirects GMS package, authority, permission, and namespaced service strings to `app.revanced.*` while preserving `com.google.android.gms.auth.GetToken` and `com.google.android.gms.auth.service.START`.
 - **GoogleAuth Aang bridge (`extension/AangBridge.java`)**: Hooks all five methods of `Lqcf;` (`clearToken`, `fetchAppRestriction`, `getAccounts`, `getToken`, `hasCapabilities`) and bridges them asynchronously to stock microG RE's `AccountContentProvider` (`app.revanced.android.gms.auth.accounts`) and `IAuthManagerService` (`app.revanced.android.gms` / `com.google.android.gms.auth.GetToken`). No microG fork is required.
 - **Permissions & account picker (`extension/MicrogPermissions.java`, `extension/Accounts.java`, `extension/Picker.java`)**: Prompts once for `GET_ACCOUNTS` and `app.revanced.gms.EXTENDED_ACCESS` on first launch when microG RE is enabled. The OneGoogle click handler at `Lfx;->onClick(Landroid/view/View;)V` routes its `AccountManager.addAccount` branch through the private `Picker` activity and forwards the selected account back to OneGoogle's original `AccountManagerCallback`. Recheck all descriptors and register counts with `scripts/discover-hooks.sh` when targeting new app versions.
+- **Fast startup (`extension/RuntimeBoot.java` & `extension/AangBridge.java`)**. The patch replaces the runtime startup call in `Lpld;->p(Labgt;)Ljava/lang/Object;` with `RuntimeBoot.startAsync`. It immediately queues QuickJS bytecode initialization (`Lmdb;->t(Llzv;)V`) as the first startup task on the existing single-threaded `agy-engine` FIFO queue, then returns control to the UI. Subsequent engine requests run in order after initialization. `AangBridge` persists account IDs in `SharedPreferences` and batches lookups for missing IDs over a shared connection. When Info-ZIP is available, the local `scripts/patch.sh` stores `classes*.dex` uncompressed (`STORED`) and runs `zipalign -p 4` on the unsigned APK.
+
+## v0.1.0
+
+On 2026-12-24, testing on a physical Android arm64 device with stock microG RE and Antigravity `2026.12.18.1048586977` (`1000000144`) confirmed Google account selection, OAuth2 authorization, and persistent sign-in. Sending a chat message and receiving a reply both succeeded.
+
+### Startup times
+
+Both columns measure elapsed time from process start. Android reports `Displayed` when the first frame appears. The main screen time measures when the main screen mounts and the startup logo disappears.
+
+| Build and condition | Android `Displayed` | Main screen visible |
+| --- | ---: | ---: |
+| Official app (`com.google.android.apps.antigravity`) | 0.33 s | 6.39 s |
+| Morphe `v0.1.0-dev.3` | 0.85 s | 6.88 s |
+| Morphe `v0.1.0` immediately after installation, before dexopt | 0.60 s | 0.75–0.80 s |
+| Morphe `v0.1.0` after `cmd package compile -m speed-profile -f` | 0.26 s | 0.38 s |
+
+Background initialization on `agy-engine` finished in about 5.1 s. Pending requests resumed automatically in FIFO order. The test recorded 0 crashes and 0 patch errors.
+
+DexKit 2.3.1 (`scripts/discover-hooks.sh local/input.apk`) returned `unique_candidate` for all 10 rules.
 
 ## v0.1.0-dev.3
 
-Android 14 arm64 AOSP (existing `AGFork34` AVD with stock `com.google.android.gms` / `com.android.vending` disabled so only stock microG RE 7.6.3-dev.6 was active), 2026-12-24. No accounts were added on the emulator.
+Android 14 arm64 AOSP emulator, 2026-12-24. Google Play services and the Play Store were disabled so only stock microG RE 7.6.3-dev.6 was active. No accounts were added on the emulator.
 
 | Condition | Observation |
 | --- | --- |
@@ -25,7 +42,7 @@ Android 14 arm64 AOSP (existing `AGFork34` AVD with stock `com.google.android.gm
 | Tap `Sign In` | Transitioned cleanly to `app.revanced.android.gms/org.microg.gms.auth.login.LoginActivity` (`Add Account`). Crash buffer remained empty. |
 | DexKit 2.3.1 hook discovery (`scripts/discover-hooks.sh local/input.apk`) | All 9 rules matched `unique_candidate` with exact descriptors (1.985s cold, 0.117s cached). |
 
-Live end-to-end verification with a real Google account (OAuth2 consent, token issuance, session establishment, sending a prompt, and cold-relaunch persistence) remains open and is the next test milestone on physical devices.
+This account-free test ended at the microG RE sign-in screen. The [v0.1.0 device test](#v010) covered authorization, session persistence, and chat.
 
 ## v0.1.0-dev.1
 
@@ -43,13 +60,15 @@ Android 14 arm64 AOSP, 2026-12-24. The default Morphe Desktop patch applied to t
 | Same test accounts visible to the clone | dev.1 showed the account loading error with SERVICE_INVALID. Installing dev.2 over it restored the welcome screen and account selection. |
 | External activity launch | Android rejected an external launch of the private picker. The emulator crash buffer was empty. |
 
-For the two-account tests only, a disposable offline test fixture supplied the account type and two local names on the emulator after microG was removed. It had no network permission or token implementation. These tests cover Android account visibility and UI only. The fixture is not in the release. Repeat with real accounts and the Android Manager before claiming broader compatibility.
+For the two-account tests only, a disposable offline test fixture supplied the account type and two local names on the emulator after microG was removed. It had no network permission or token implementation. These tests cover Android account visibility and UI only. The fixture is not in the release.
 
-## Authorization remains unresolved
+## Historical note: authorization blockers prior to v0.1.0-dev.3
 
-On a separate diagnostic build, choosing a real account made it visible. The original reader then failed with GoogleAuth.API SERVICE_INVALID. A local diagnostic reached account selection with the real provider identifier, but the app could not open a session. An Android AccountManager request for the app's original six scopes returned UNREGISTERED_ON_API_CONSOLE. The evidence does not isolate OAuth client registration, package and signing identity, or scope eligibility. None of these probes ships in the preview.
+On an Android 14 arm64 AOSP emulator with microG RE 7.6.2 and no accounts, the original app showed “Couldn't load Google Accounts”. The Play Store dependency was missing. Redirecting package names alone reproduced `SERVICE_INVALID`, and the emulator could not resolve the microG action for Aang events.
 
-Gemini Neon reviewed the redacted findings and source. Its recommendations were to keep account selection user-initiated, handle cancellation without retries, and investigate service availability separately from OAuth registration. Confirm whether the service supports a registered third-party client and the required scopes before pursuing that integration. App sign-in and message exchange remain blocked.
+On a separate diagnostic build, choosing a real account made it visible. The original reader then failed with GoogleAuth.API `SERVICE_INVALID`. A local diagnostic reached account selection, but the app could not open a session. An Android AccountManager request for the app's original six scopes returned `UNREGISTERED_ON_API_CONSOLE`. These probes did not isolate OAuth client registration, package and signing identity, or scope eligibility. They are excluded from the release.
+
+Gemini Neon reviewed the redacted findings and source. Its recommendations were to keep account selection user-initiated, handle cancellation without retries, and investigate service availability separately from OAuth registration. The dev.3 emulator test subsequently reached microG RE sign-in without `SERVICE_INVALID`. The [v0.1.0 device test](#v010) confirmed successful sign-in and chat with stock microG RE.
 
 ## Native app comparison
 

@@ -4,78 +4,84 @@
 
 ## 日本語
 
-> **実験的なプレリリースです。** microG 本体をフォークせず未改変の microG RE で動かすための署名偽装・GMS 署名検証バイパス・GoogleAuth Aang ブリッジを v0.1.0-dev.3 で追加しました。アカウントなしのエミュレーターではエラー解消と microG ログイン遷移まで確認していますが、**実アカウントでのサインイン完了・メッセージ送受信は未確認**です。
+Android 版 Antigravity を **通常配布版の microG RE** で使うための Morphe パッチです。安定版 **v0.1.0** では起動時にロゴが消えるまでの待ち時間を短縮しました。元のアプリも引き続き使えます。
 
-Android 版 Antigravity を **未改変の microG RE**（フォーク不要）環境で動かすための実験的な Morphe パッチです。
+### 主な特徴
 
-対象は Android 14 以降の arm64 端末と Antigravity **2026.12.18.1048586977**（1000000144）です。検証には未改変の microG RE 7.6.2 / 7.6.3-dev.6 を使用しました。
+- 通常配布版の microG RE をそのまま使えます。専用のフォークは不要です。
+- Android arm64 実機で、Google アカウントの選択、OAuth2 認可、ログイン状態の維持、チャットの送信と応答の受信を確認しました。
+- 起動からメイン画面が表示されるまでの時間は、実測で約 6〜7 秒から **1 秒未満** に短縮されました。Android のアプリ最適化後は約 0.4 秒です。
+- **Antigravity (Morphe)** は別パッケージ（`com.google.android.apps.antigravity.morphe`）としてインストールされ、元のアプリと共存できます。
 
-### v0.1.0-dev.3 の変更点（microG フォーク不要化）
+### 対応環境
 
-v0.1.0-dev.2 までは、microG RE 側の `GoogleAuthAangService` 不在・Antigravity 側の GMS 署名検証（`SERVICE_INVALID`）・署名偽装メタデータ未設定（`UNREGISTERED_ON_API_CONSOLE`）の 3 点により、アカウント選択より先へ進めませんでした。
+- Android 14 以降の arm64 端末
+- Antigravity `2026.12.18.1048586977`（バージョンコード `1000000144`）
+- 通常配布版の microG RE（7.6.2 / 7.6.3-dev.6 など）
 
-v0.1.0-dev.3 では microG 本体を改変・フォークせず、Antigravity パッチ側だけで以下を実装しています。
+### ダウンロード（v0.1.0）
 
-- **署名・パッケージ偽装メタデータの追加**: [Gemini 用パッチ](https://github.com/ryuya0124/gemini-microg-patches) と同様に `SPOOFED_PACKAGE_NAME` / `SPOOFED_PACKAGE_SIGNATURE`（公式 APK の SHA-1）および `GET_ACCOUNTS` / `EXTENDED_ACCESS` 権限・Split 制約解除を追加。
-- **GMS 署名・可用性検証のバイパス**: `GooglePlayServicesUtil` / `GoogleSignatureVerifier` のバイパスと GMS 文字列リダイレクトを拡充し、未改変 microG RE 環境での `SERVICE_INVALID` を解消。
-- **GoogleAuth Aang ブリッジ**: アプリ内の Aang クライアント（`Lqcf;`）を、未改変 microG RE が標準で持つ `AccountContentProvider` と `IAuthManagerService`（`GetToken`）へ直接接続。
-- **初回権限ガイドとアカウント選択連携**: 初回起動時に必要な権限の説明ダイアログを表示し、アカウント選択後は OneGoogle 本来のコールバックへ結果を引き渡します。
+[MPP をダウンロード](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.1.0/antigravity-microg-patches-0.1.0.mpp) · [リリースページ](https://github.com/ryuya0124/antigravity-microg-patches/releases/tag/v0.1.0) · [Morphe 用 JSON](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.1.0/patches-bundle.json)
 
-アカウントなしの Android 14 エミュレーター＋未改変 microG RE 7.6.3-dev.6 では、クラッシュなし・`SERVICE_INVALID` なし、`SpoofUtils` による公式署名偽装、初回権限ダイアログ、エラーなしの Welcome 画面表示、`Sign In` からの microG RE ログイン画面遷移まで確認済みです。実アカウントでの OAuth2 認可・ログイン完了・チャット応答は今後の検証対象です。
+アプリ本体は配布していません。上記バージョンの Antigravity APK を未改変の状態でご用意ください。
 
-### ダウンロードと Morphe での導入手順
+### Morphe での導入手順
 
-[MPP をダウンロード](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.1.0-dev.3/antigravity-microg-patches-0.1.0-dev.3.mpp) · [プレリリース](https://github.com/ryuya0124/antigravity-microg-patches/releases/tag/v0.1.0-dev.3) · [Morphe 用 JSON](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.1.0-dev.3/patches-bundle.json)
+1. 端末に通常配布版の microG RE をインストールし、有効にします。
+2. ダウンロードした MPP ファイルを Morphe に読み込みます。JSON を使う場合は、上の **Morphe 用 JSON** のリンクをコピーし、パッチの配布元として登録します。
+3. Morphe で対象の Antigravity APK を開き、**Antigravity microG support** が選択されていることを確認します。
+4. パッチを適用し、作成されたアプリを端末にインストールします。元のアプリは削除する必要がありません。
+5. **Antigravity (Morphe)** を起動し、初回の案内に従ってアカウントへのアクセスを許可します。
+6. **Sign In** をタップします。microG RE で Google アカウントを選択または追加し、画面の案内に従ってアクセスを許可します。
 
-アプリ本体は配布していません。対象バージョンの元の APK をご用意ください。Android 版 Morphe Manager での適用は未確認です。
+### 利用時の補足
 
-1. Android 14 以降の arm64 端末に通常配布版の microG RE をインストールします（microG のフォーク版は不要です）。
-2. ダウンロードした MPP ファイルを Morphe に読み込みます。
-3. 対象バージョンの Antigravity を選び、標準で選択されている **Antigravity microG support** を確認します。
-4. パッチを適用して端末へインストールします。元の Antigravity アプリを削除する必要はありません。
-5. **Antigravity (Morphe)** を開き、初回に表示されるアカウントアクセス権限の案内に従って権限を許可します。
-6. アカウントが表示されない場合は **Sign In** をタップして microG RE でアカウントを選択・追加します。
+- メイン画面はすぐに表示されますが、起動から約 5 秒間はバックグラウンドで初期化が続きます。その間に最初の通信を行うと、数秒待つことがあります。初期化が終わると通信は自動で始まります。
+- Android 版 Morphe Manager での直接パッチ適用は未確認です。うまくいかない場合は Morphe Desktop をお使いください。
 
-### 関連情報
+[実機での検証結果と起動時間](TESTING.md) · [ビルドと開発手順](DEVELOPMENT.md)
 
-検証結果や未解決の課題は [TESTING.md](TESTING.md)、ビルド・DexKit 解析などの技術的な詳細は [DEVELOPMENT.md](DEVELOPMENT.md) をご覧ください。本プロジェクトは非公式の独立した取り組みであり、Google とは関係ありません。
+本プロジェクトは非公式で、Google とは関係ありません。
 
 ---
 
 ## English
 
-> **Experimental pre-release.** v0.1.0-dev.3 adds microG RE signature spoofing metadata, GMS signature/availability bypasses, and a GoogleAuth Aang bridge that works without forking microG. Account-free emulator testing verified error-free launch and transition to microG RE sign-in, while **completed sign-in and message exchange with a real account remain unverified**.
+This Morphe patch lets you run Antigravity on Android with **stock microG RE**. The **v0.1.0** stable release shortens the wait at the startup logo. You can keep using the original app alongside the patched version.
 
-This experimental Morphe patch explores running Antigravity on Android with **stock microG RE** (no microG fork required).
+### Features
 
-The preview targets Android 14+ arm64 devices and Antigravity **2026.12.18.1048586977** (1000000144). We tested with stock microG RE 7.6.2 and 7.6.3-dev.6.
+- Works with stock microG RE. No microG fork is required.
+- Testing on a physical Android arm64 device confirmed Google account selection, OAuth2 authorization, persistent sign-in, and sending and receiving chat messages.
+- The main screen appeared in **under a second**, down from about 6–7 seconds. After Android app optimization, it appeared in about 0.4 seconds.
+- **Antigravity (Morphe)** installs as a separate package (`com.google.android.apps.antigravity.morphe`) alongside the original app.
 
-### What changed in v0.1.0-dev.3 (no microG fork required)
+### Requirements
 
-Through v0.1.0-dev.2, sign-in stopped after account selection due to three blockers: missing `GoogleAuthAangService` in stock microG RE, GMS signature validation inside Antigravity (`SERVICE_INVALID`), and missing microG RE spoofing metadata (`UNREGISTERED_ON_API_CONSOLE`).
+- An arm64 device running Android 14 or later
+- Antigravity `2026.12.18.1048586977` (version code `1000000144`)
+- Stock microG RE (for example, 7.6.2 or 7.6.3-dev.6)
 
-v0.1.0-dev.3 addresses all three inside the Antigravity patch itself without modifying or forking microG:
+### Downloads (v0.1.0)
 
-- **Spoofing metadata & permissions**: Adds `SPOOFED_PACKAGE_NAME` / `SPOOFED_PACKAGE_SIGNATURE` (official APK SHA-1), `GET_ACCOUNTS` / `EXTENDED_ACCESS`, and split-APK restriction cleanup, matching the approach used in the [Gemini patches](https://github.com/ryuya0124/gemini-microg-patches).
-- **GMS signature & availability bypass**: Bypasses `GooglePlayServicesUtil` / `GoogleSignatureVerifier` and expands GMS string redirects so stock microG RE no longer triggers `SERVICE_INVALID`.
-- **GoogleAuth Aang bridge**: Hooks Antigravity's Aang client (`Lqcf;`) and bridges account listing, OAuth2 token requests (including consent `PendingIntent` recovery), and token clearing directly to stock microG RE's `AccountContentProvider` and `IAuthManagerService` (`GetToken`).
-- **First-launch permission guide & picker wiring**: Explains and requests required microG account permissions on first launch, and forwards account picker results back to OneGoogle's original `AccountManagerCallback`.
+[Download MPP](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.1.0/antigravity-microg-patches-0.1.0.mpp) · [Release page](https://github.com/ryuya0124/antigravity-microg-patches/releases/tag/v0.1.0) · [Morphe JSON](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.1.0/patches-bundle.json)
 
-On an account-free Android 14 emulator with stock microG RE 7.6.3-dev.6, cold launch, official signature spoofing in `SpoofUtils`, the first-launch permission prompt, an error-free welcome screen, and opening microG RE sign-in from **Sign In** all passed with zero crashes and zero `SERVICE_INVALID` errors. Live OAuth2 consent, completed app sign-in, and chat responses with a real account remain to be verified.
+We do not distribute the app. Supply your own unmodified Antigravity APK for the version listed above.
 
-### Downloads and Morphe setup
+### Setup with Morphe
 
-[Download MPP](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.1.0-dev.3/antigravity-microg-patches-0.1.0-dev.3.mpp) · [Pre-release](https://github.com/ryuya0124/antigravity-microg-patches/releases/tag/v0.1.0-dev.3) · [Morphe JSON](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.1.0-dev.3/patches-bundle.json)
+1. Install and enable stock microG RE on your device.
+2. Load the downloaded MPP file in Morphe. Alternatively, copy the **Morphe JSON** link above and add it as a patch source.
+3. Open the Antigravity APK in Morphe and make sure **Antigravity microG support** is selected.
+4. Apply the patch and install the resulting app on your device. You can leave the original app installed.
+5. Open **Antigravity (Morphe)** and follow the first-launch prompts to grant account access.
+6. Tap **Sign In**. Select or add a Google account in microG RE and follow the prompts to authorize access.
 
-Supply your own original Antigravity APK. We do not distribute the app. Patching with Morphe Manager on Android is unverified.
+### Usage notes
 
-1. Install stock microG RE on an Android 14+ arm64 device (no microG fork needed).
-2. Open Morphe and load the downloaded MPP file.
-3. Choose your own unmodified Antigravity input file for the target version above and select the default **Antigravity microG support** patch.
-4. Apply the patch and install the output app without removing the original Antigravity app.
-5. Open **Antigravity (Morphe)** and follow the first-launch prompt to grant account access permissions.
-6. Tap **Sign In** to choose an existing microG RE account or add one.
+- The main screen opens while initialization continues in the background for about 5 seconds from launch. The first network request during that time may wait a few seconds and then proceed automatically.
+- Direct patching with Morphe Manager on Android is unverified. If you have trouble applying the patch, use Morphe Desktop.
 
-### Technical details
+[Device tests and startup times](TESTING.md) · [Build and development guide](DEVELOPMENT.md)
 
-Read [TESTING.md](TESTING.md) for current test notes and open issues, and [DEVELOPMENT.md](DEVELOPMENT.md) for build and DexKit hook discovery details. This independent project is not affiliated with Google.
+This is an unofficial project with no affiliation to Google.

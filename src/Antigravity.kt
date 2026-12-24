@@ -11,8 +11,12 @@ import app.morphe.patcher.patch.rawResourcePatch
 import app.morphe.patcher.patch.replaceStrings
 import app.morphe.patcher.string
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
+import com.android.tools.smali.dexlib2.iface.reference.StringReference
 
 private const val original = "com.google.android.apps.antigravity"
 private const val originalSha1 = "23508e20330e66922857b7be3ad8a227a147ff11"
@@ -124,7 +128,7 @@ private val manifest = rawResourcePatch {
 
 val microg = bytecodePatch(
     name = "Antigravity microG support",
-    description = "Use microG RE for account discovery, account selection and OAuth2 sign-in in Antigravity.",
+    description = "Use stock microG RE for account discovery, account selection, OAuth2 sign-in, and faster startup in Antigravity.",
     default = true
 ) {
     compatibleWith(target)
@@ -180,6 +184,38 @@ val microg = bytecodePatch(
         bridge("c(Lqbl;)", 6, "getAccounts")
         bridge("d(Lqbo;)", 10, "getToken")
         bridge("e(Lqbs;)", 7, "hasCapabilities")
+
+        // 設定取得の中断と再開は本体に任せ、起動ブロックの実行だけを差し替える。
+        val boot = checkedMethod("Lpld;->p(Labgt;)Ljava/lang/Object;", 8)
+        val instructions = boot.implementation!!.instructions.toList()
+        check(instructions.any {
+            (it.opcode == Opcode.CONST_STRING || it.opcode == Opcode.CONST_STRING_JUMBO) &&
+                ((it as ReferenceInstruction).reference as StringReference).string == "The runtime did not start: "
+        })
+        fun invocation(opcode: Opcode, signature: String) = instructions.indices.single { i ->
+            instructions[i].opcode == opcode && (instructions[i] as ReferenceInstruction).reference.toString() == signature
+        }
+        val initIndex = invocation(Opcode.INVOKE_DIRECT, "Lael;-><init>(Lmdb;Llzv;Labgt;I)V")
+        val startIndex = invocation(Opcode.INVOKE_VIRTUAL, "Lmdb;->k(Labio;Labgt;)Ljava/lang/Object;")
+        val init = instructions[initIndex] as FiveRegisterInstruction
+        val start = instructions[startIndex] as FiveRegisterInstruction
+        check(init.registerCount == 5 && start.registerCount == 3 && init.registerC == start.registerD)
+        val variant = instructions[initIndex - 1]
+        check(variant is NarrowLiteralInstruction && variant.narrowLiteral == 9 &&
+            variant is OneRegisterInstruction && variant.registerA == init.registerG)
+        val runtime = start.registerC
+        val config = init.registerE
+        val block = start.registerD
+        val continuation = start.registerE
+        check(listOf(runtime, config, block, continuation).all { it in 0..15 })
+        // 対応版では間に本体の型確認が一つだけあり、設定のレジスタは書き換わらない。
+        val cast = instructions[initIndex + 1]
+        check(startIndex == initIndex + 2 && cast.opcode == Opcode.CHECK_CAST &&
+            (cast as OneRegisterInstruction).registerA == runtime && runtime != config &&
+            (cast as ReferenceInstruction).reference.toString() == "Lmdb;")
+        boot.replaceInstruction(startIndex,
+            "invoke-static {v$runtime, v$config, v$block, v$continuation}, " +
+                "Lapp/antigravitypatch/RuntimeBoot;->startAsync(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;")
 
         // 共用リスナーのアカウント追加だけを置き換え、直後の return-void を再利用する。
         val click = checkedMethod("Lfx;->onClick(Landroid/view/View;)V")

@@ -8,3 +8,4 @@ aang_account_model	java.lang.String	0	Account=|,obfuscated gaiaId=
 task_completion_impl	void	0	DuplicateTaskCompletionException can only be created from completed Task.
 signin_viewmodel_refresh	java.lang.Object	1	Failed to load device accounts
 aang_service_action	java.lang.String	0	com.google.android.gms.auth.aang.events.services.START
+runtime_boot_start	java.lang.Object	1	The runtime did not start: 

@@ -10,6 +10,7 @@ import android.content.ContentProviderClient;
 import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.os.Parcel;
@@ -19,13 +20,12 @@ import java.io.IOException;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -41,7 +41,7 @@ public final class AangBridge {
     private static final int GET_TOKEN_WITH_ACCOUNT = 5;
     private static final String ACCOUNT_ID_SCOPE = "^^_account_id_^^";
     private static final String STATUS = "com.google.android.gms.common.api.Status";
-    private static final Map<String, String> accountIds = new ConcurrentHashMap<>();
+    private static final Map<String, String> accountIds = new HashMap<>();
     private static final AtomicInteger recoveryRequest = new AtomicInteger();
     private static final ExecutorService workers = Executors.newFixedThreadPool(4, runnable -> {
         Thread thread = new Thread(runnable, "AntigravityAuth");
@@ -131,9 +131,8 @@ public final class AangBridge {
             if ((Accounts.TYPE.equals(type) || "com.google".equals(type)) && Accounts.available(context)) {
                 Constructor<?> googleAccount = Class.forName("qbq")
                         .getConstructor(String.class, String.class, String.class);
-                for (Account account : visibleAccounts(context)) {
-                    String id = accountId(context, account);
-                    if (id != null) accounts.add(googleAccount.newInstance(id, Accounts.TYPE, account.name));
+                for (Map.Entry<Account, String> entry : lookupAccountIds(context, null).entrySet()) {
+                    accounts.add(googleAccount.newInstance(entry.getValue(), Accounts.TYPE, entry.getKey().name));
                 }
             }
             return Class.forName("qbm").getConstructor(List.class, List.class)
@@ -141,7 +140,7 @@ public final class AangBridge {
         });
     }
 
-    private static Collection<Account> visibleAccounts(Context context) {
+    private static Map<String, Account> visibleAccounts(Context context) {
         LinkedHashMap<String, Account> accounts = new LinkedHashMap<>();
         // プロバイダーへの問い合わせで Android 側の可視性が変わるため、先に呼ぶ。
         try (ContentProviderClient client = context.getContentResolver()
@@ -165,14 +164,62 @@ public final class AangBridge {
         } catch (RuntimeException ignored) {
             // プロバイダーから取得済みの一覧を保持する。
         }
-        return accounts.values();
+        return accounts;
     }
 
-    private static String accountId(Context context, Account account) {
-        String id = accountIds.get(account.name);
-        if (id != null) return id;
+    /** 一覧取得と ID 指定の検索を直列化し、重複取得や削除済みの名前の再登録を防ぐ。 */
+    private static synchronized Map<Account, String> lookupAccountIds(Context context, String targetId) {
+        Map<String, Account> visible = visibleAccounts(context);
+        boolean removed = accountIds.keySet().retainAll(visible.keySet());
+        SharedPreferences.Editor changes = null;
+        boolean changed = false;
+        // 全件がメモリに残っていれば再読込は不要。初回は一覧が空でも保存済みの名前を掃除する。
+        if (removed || accountIds.isEmpty() || accountIds.size() != visible.size()) {
+            try {
+                SharedPreferences preferences = context.getSharedPreferences("antigravity_patch_accounts", Context.MODE_PRIVATE);
+                changes = preferences.edit();
+                for (Map.Entry<String, ?> entry : preferences.getAll().entrySet()) {
+                    String name = entry.getKey();
+                    Object value = entry.getValue();
+                    if (!visible.containsKey(name)) {
+                        changes.remove(name);
+                        changed = true;
+                    } else if (value instanceof String && !((String) value).isEmpty()) {
+                        accountIds.putIfAbsent(name, (String) value);
+                    }
+                }
+            } catch (IllegalStateException unavailable) {
+                // 端末のロック解除前など、保存領域を利用できない場合も取得は続ける。
+            }
+        }
+
+        Map<Account, String> result = new LinkedHashMap<>();
+        // 最初の未取得分でのみ接続し、同じ一覧の残りの要求にも使う。
+        try (AuthConnection connection = new AuthConnection(context)) {
+            for (Account account : visible.values()) {
+                String id = accountIds.get(account.name);
+                if (id == null) {
+                    id = requestAccountId(context, connection, account);
+                    if (id == null) continue;
+                    accountIds.put(account.name, id);
+                    if (changes != null) {
+                        changes.putString(account.name, id);
+                        changed = true;
+                    }
+                }
+                if (targetId != null && !targetId.equals(id)) continue;
+                result.put(account, id);
+                if (targetId != null) break;
+            }
+        }
+        if (changes != null && changed) changes.apply();
+        return result;
+    }
+
+    private static String requestAccountId(Context context, AuthConnection connection, Account account) {
+        String id = null;
         try {
-            Bundle result = transact(context, GET_TOKEN_WITH_ACCOUNT, account, ACCOUNT_ID_SCOPE, callerExtras(context));
+            Bundle result = connection.transact(GET_TOKEN_WITH_ACCOUNT, account, ACCOUNT_ID_SCOPE, callerExtras(context));
             if (result != null) id = result.getString(AccountManager.KEY_AUTHTOKEN);
         } catch (IOException | RuntimeException ignored) {
             // 直接取得できない場合は Android の認証機能に委ねる。
@@ -184,9 +231,7 @@ public final class AangBridge {
                 return null;
             }
         }
-        if (id == null || id.isEmpty()) return null;
-        accountIds.put(account.name, id);
-        return id;
+        return id == null || id.isEmpty() ? null : id;
     }
 
     private static Account resolveAccount(Context context, Object request) throws ReflectiveOperationException {
@@ -197,9 +242,7 @@ public final class AangBridge {
         }
         String id = (String) field(request, "b");
         if (id != null && !id.isEmpty() && Accounts.available(context)) {
-            for (Account candidate : visibleAccounts(context)) {
-                if (id.equals(accountId(context, candidate))) return candidate;
-            }
+            return lookupAccountIds(context, id).keySet().stream().findFirst().orElse(null);
         }
         return null;
     }
@@ -296,15 +339,26 @@ public final class AangBridge {
         return extras;
     }
 
-    /** 接続から切断までを一回の要求に閉じ、待機と通信はワーカースレッドだけで行う。 */
+    /** トークンの取得と無効化は従来どおり要求ごとに接続する。 */
     private static Bundle transact(Context context, int code, Account account, String value, Bundle extras)
             throws IOException {
-        AuthConnection connection = new AuthConnection();
-        try {
-            if (!context.bindService(new Intent().setComponent(AUTH_SERVICE), connection, Context.BIND_AUTO_CREATE)) {
-                throw new IOException("Auth service unavailable");
-            }
-            IBinder service = connection.awaitService();
+        try (AuthConnection connection = new AuthConnection(context)) {
+            return connection.transact(code, account, value, extras);
+        }
+    }
+
+    private static final class AuthConnection implements ServiceConnection, AutoCloseable {
+        private final Context context;
+        private final CountDownLatch ready = new CountDownLatch(1);
+        private volatile IBinder service;
+        private boolean requested;
+
+        AuthConnection(Context context) {
+            this.context = context;
+        }
+
+        Bundle transact(int code, Account account, String value, Bundle extras) throws IOException {
+            IBinder binder = awaitService();
             Parcel data = Parcel.obtain();
             Parcel reply = Parcel.obtain();
             try {
@@ -316,30 +370,28 @@ public final class AangBridge {
                 data.writeString(value);
                 data.writeInt(1);
                 extras.writeToParcel(data, 0);
-                if (!service.transact(code, data, reply, 0)) throw new IOException("Auth transaction unavailable");
+                if (!binder.transact(code, data, reply, 0)) throw new IOException("Auth transaction unavailable");
                 reply.readException();
                 if (code == CLEAR_TOKEN || reply.readInt() == 0) return null;
                 Bundle result = Bundle.CREATOR.createFromParcel(reply);
                 result.setClassLoader(context.getClassLoader());
                 return result;
+            } catch (RemoteException unavailable) {
+                throw new IOException("Auth service disconnected");
             } finally {
                 reply.recycle();
                 data.recycle();
             }
-        } catch (RemoteException unavailable) {
-            throw new IOException("Auth service disconnected");
-        } finally {
+        }
+
+        @Override public void close() {
+            if (!requested) return;
             try {
-                context.unbindService(connection);
+                context.unbindService(this);
             } catch (IllegalArgumentException ignored) {
                 // 接続要求が拒否され、登録自体が行われなかった場合。
             }
         }
-    }
-
-    private static final class AuthConnection implements ServiceConnection {
-        private final CountDownLatch ready = new CountDownLatch(1);
-        private volatile IBinder service;
 
         @Override public void onServiceConnected(ComponentName name, IBinder binder) {
             service = binder;
@@ -354,12 +406,18 @@ public final class AangBridge {
         @Override public void onNullBinding(ComponentName name) { onServiceDisconnected(name); }
         @Override public void onBindingDied(ComponentName name) { onServiceDisconnected(name); }
 
-        IBinder awaitService() throws IOException {
-            try {
-                if (!ready.await(10, TimeUnit.SECONDS)) throw new IOException("Auth service timeout");
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-                throw new IOException("Auth connection interrupted");
+        private IBinder awaitService() throws IOException {
+            if (!requested) {
+                requested = true;
+                if (!context.bindService(new Intent().setComponent(AUTH_SERVICE), this, Context.BIND_AUTO_CREATE)) {
+                    throw new IOException("Auth service unavailable");
+                }
+                try {
+                    if (!ready.await(10, TimeUnit.SECONDS)) throw new IOException("Auth service timeout");
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new IOException("Auth connection interrupted");
+                }
             }
             IBinder binder = service;
             if (binder == null) throw new IOException("Auth service unavailable");

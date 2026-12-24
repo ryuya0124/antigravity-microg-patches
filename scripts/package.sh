@@ -13,7 +13,7 @@ cp "$file" "$out/$name"
 cd "$out"
 jq -n --arg ver "$version" --arg url "$repo/releases" --arg name "$name" --arg now "$(date -u +%Y-%m-%dT%H:%M:%S)" '{
   created_at: $now, version: $ver,
-  description: "Antigravity microG RE preview without a microG fork (spoof metadata, GMS signature bypass, and Aang bridge). Live sign-in testing in progress.",
+  description: "Run Antigravity on Android with stock microG RE (no microG fork required) and faster startup.",
   download_url: ($url + "/download/v" + $ver + "/" + $name),
   page_url: ($url + "/tag/v" + $ver)
 }' > patches-bundle.json

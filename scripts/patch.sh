@@ -23,4 +23,23 @@ java -cp "$cli" scripts/Merge.java local/apk build/merged.apk
 java -jar "$cli" patch build/merged.apk -p build/antigravity.mpp --unsigned \
   -o build/unsigned.apk -r build/result.json
 jq -e '(.failedPatches | length) == 0 and (.appliedPatches | length) == 1' build/result.json >/dev/null
+
+# ローカル署名前の APK だけを対象に、直下の DEX を非圧縮にして再配置する。
+if command -v zip >/dev/null; then
+  apk="$PWD/build/unsigned.apk"
+  stage=$(mktemp -d build/dex.XXXXXXXX)
+  trap 'rm -r -- "$stage"' EXIT
+  (
+    cd "$stage"
+    unzip -Z1 "$apk" | grep -E '^classes[0-9]*\.dex$' | while IFS= read -r name; do
+      unzip -q "$apk" "$name"
+    done
+    zip -q -0 -X "$apk" classes*.dex --out stored.apk
+  )
+  "$bt/zipalign" -p 4 "$stage/stored.apk" "$stage/aligned.apk"
+  "$bt/zipalign" -c -p 4 "$stage/aligned.apk"
+  mv "$stage/aligned.apk" "$apk"
+else
+  echo 'zip がないため DEX の非圧縮化を省略しました。' >&2
+fi
 "$bt/aapt2" dump badging build/unsigned.apk | grep "^package: name='com.google.android.apps.antigravity.morphe' "
