@@ -69,3 +69,32 @@ The native microG acceptance checks remain open. No account session, message exc
 ### Official microG F-Droid channel
 
 The upstream check also uses curl to read the [microG F-Droid repository](https://microg.org/fdroid/repo/) index for the highest published version code of com.google.android.gms. This is an update indicator only. Use the normal signed distribution channel to install updates. On 2026-12-24 the index listed version 0.3.19.252432 (252432038). Its listed SHA-256 matched the local upstream APK used for the emulator tests. Neon reviewed the release variants and recommended skipping the Huawei and alternate-package builds of that same release. Those two variants were not run.
+
+## Local upstream integration test (2026-12-24)
+
+After the release comparison, a separate local build combined the exact upstream heads of [#4052](https://github.com/microg/GmsCore/pull/4052) and [#4128](https://github.com/microg/GmsCore/pull/4128). No changes to either implementation, the official Antigravity app, OS verification or account permissions were made. No PR or GitHub fork was created. No live accounts were used.
+
+Reproduction on macOS arm64, JDK 17, Android SDK 35, stock AOSP API 34 arm64 test AVD with no accounts. Start from a fresh local checkout of microg/GmsCore with the two PR heads fetched. The common base was `998388eba3cc2e09deae4a5387c962e3fc6770e4`.
+
+```sh
+git switch -c local/antigravity-integration 986e6e47033a46e5a008aa940444139d943f9854
+git merge --no-ff --no-edit 6d4f9a705175d9b6d2fc8f96b1787e9d2db449c1
+export GRADLE_MICROG_VERSION_WITHOUT_GIT=1
+./gradlew --no-daemon --max-workers=4 :play-services-core:assembleVtmDefaultDebug
+./gradlew --no-daemon --max-workers=4 :vending-app:assembleDefaultDebug
+```
+
+Both builds passed. The local merge was `964cde147465a4a3083b4334cb24a1db99c75e4f`. Core 252432000 and Companion 85222500 shared the same development signing certificate. These local version codes are CI defaults. Do not install over a user's signed release. Test only on an empty emulator. Keep the official Antigravity 1000000144 package installed throughout.
+
+| Trial | Aang service lookup | Stock app |
+| --- | --- | --- |
+| Official microG 0.3.19 and Companion | DummyService | SERVICE_INVALID |
+| Local Core only | GoogleAuthAangService | Missing Play Store, SERVICE_INVALID |
+| Local Core and matching Companion | GoogleAuthAangService | Invalid Google Play services signature, SERVICE_INVALID |
+| Same pair after reboot and cold boot | GoogleAuthAangService | Same signature error, empty crash buffer |
+
+Both static and dynamic lookup identified the service in the integrated build. The resolver call was a separate diagnostic. There is no evidence of a successful app bind or account authorization. Neon attributed the remaining failure on stock AOSP to the Google Play services signature check. The package entry for Antigravity in microG does not change the identity of the services package checked by Antigravity.
+
+During initial emulator setup the system process crashed in GateKeeper. On two abrupt emulator restarts Android also failed to read the Companion ZIP. Reinstalling with adb install -r --no-streaming --no-incremental, syncing the guest filesystem and shutting down normally gave a stable test. Host and installed APK SHA-256 values matched after both an Android reboot and a full power-off and restart. No claim is made about which step fixed persistence. The signature error remained.
+
+The emulator was powered off. No credential entry, sign-in completion, message exchange or conversation persistence was achieved. Retest if a supported native client or environment accepts the service provider without weakening validation.
