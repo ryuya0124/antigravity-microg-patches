@@ -412,6 +412,7 @@ val microg = bytecodePatch(
         mutable(onCreate).addInstructions(0, """
             invoke-static/range {p0 .. p0}, Lapp/antigravitypatch/Accounts;->initialize(Landroid/content/Context;)V
             invoke-static/range {p0 .. p0}, Lapp/antigravitypatch/MicrogPermissions;->onCreate(Landroid/app/Activity;)V
+            invoke-static/range {p0 .. p0}, Lapp/antigravitypatch/MicrogUpdateNotifier;->onCreate(Landroid/app/Activity;)V
         """.trimIndent())
         installServices()
         aang.install()

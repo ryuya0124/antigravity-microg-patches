@@ -6,12 +6,13 @@
 
 ## 日本語
 
-Android 版 Antigravity 用の Morphe パッチです。**[Morphe MicroG 8.0+](https://github.com/MorpheApp/MicroG-RE/releases)** の利用を推奨しています（従来の microG RE 7.x にも対応していますが非推奨です）。安定版 **v0.3.0** では **1 つのパッチ済み APK** が両方に自動で対応し、パッチの適用は Android 端末だけで完結します。
+Android 版 Antigravity 用の Morphe パッチです。**[Morphe MicroG 8.0+](https://github.com/MorpheApp/MicroG-RE/releases)** の利用を推奨しています（従来の microG RE 7.x にも対応していますが非推奨です）。安定版 **v0.3.1** では **1 つのパッチ済み APK** が両方に自動で対応し、パッチの適用は Android 端末だけで完結します。
 
 ### 主な特徴
 
 - **[Morphe MicroG 8.0+](https://github.com/MorpheApp/MicroG-RE/releases)** に対応し、新規導入・通常利用ともに 8.0+ を推奨しています。特別な設定やパッチオプションは不要で、両方がインストールされている場合は **Morphe MicroG 8.0+ を優先**します。
-- 従来の **microG RE 7.x（非推奨）** にも互換対応しています。**v0.3.0 でパッチを適用しておけば、あとから 7.x → 8.0+ へ移行しても再パッチは不要です。** Antigravity (Morphe) を再起動すると自動で切り替わります（初回のみ 8.0+ 用のアカウントアクセス権限確認が表示されます）。※v0.2.1 以前から 8.0+ へ移行する場合は、一度 v0.3.0 でパッチを適用し直してください。
+- **Morphe MicroG の更新通知**に対応しています。新しいバージョンが公開されると自動で検知してアプリ内でお知らせし、そのまま Morphe MicroG の更新画面を開けます（従来の microG RE 7.x をお使いの方には通知されません）。
+- 従来の **microG RE 7.x（非推奨）** にも互換対応しています。**v0.3.0 以降でパッチを適用しておけば、あとから 7.x → 8.0+ へ移行しても再パッチは不要です。** Antigravity (Morphe) を再起動すると自動で切り替わります（初回のみ 8.0+ 用のアカウントアクセス権限確認が表示されます）。※v0.2.1 以前から 8.0+ へ移行する場合は、一度最新版のパッチを適用し直してください。
 - 起動からメイン画面の表示までの時間は、実測で約 6〜7 秒から **1 秒未満** に短縮されました。
 - **Antigravity (Morphe)** は別アプリとしてインストールされるため、元の Antigravity と共存できます。
 
@@ -35,9 +36,9 @@ Android 版 Antigravity 用の Morphe パッチです。**[Morphe MicroG 8.0+](h
 
 起動後の約 5 秒間はバックグラウンドで初期化が続きます。その間に最初の通信を行うと数秒待つことがありますが、初期化が終わると通信は自動で始まります。Morphe MicroG 8.0 でのプッシュ通知の受信は今後の確認予定です。
 
-### ダウンロード（v0.3.0）
+### ダウンロード（v0.3.1）
 
-[MPP をダウンロード](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.3.0/antigravity-microg-patches-0.3.0.mpp) · [リリースページ](https://github.com/ryuya0124/antigravity-microg-patches/releases/tag/v0.3.0) · [Morphe 用 JSON](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.3.0/patches-bundle.json)
+[MPP をダウンロード](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.3.1/antigravity-microg-patches-0.3.1.mpp) · [リリースページ](https://github.com/ryuya0124/antigravity-microg-patches/releases/tag/v0.3.1) · [Morphe 用 JSON](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.3.1/patches-bundle.json)
 
 手動で登録する場合は、MPP ファイルを読み込むか、**Morphe 用 JSON** のリンクをコピーして配布元に追加します。Morphe Desktop でも MPP を読み込んでパッチを適用できます。
 
@@ -49,12 +50,13 @@ Android 版 Antigravity 用の Morphe パッチです。**[Morphe MicroG 8.0+](h
 
 ## English
 
-This Morphe patch lets you run Antigravity on Android. **[Morphe MicroG 8.0+](https://github.com/MorpheApp/MicroG-RE/releases)** is recommended (legacy microG RE 7.x is still supported for compatibility, but deprecated). In the **v0.3.0** stable release, **one patched APK** automatically supports both, and you can apply the patch entirely on Android.
+This Morphe patch lets you run Antigravity on Android. **[Morphe MicroG 8.0+](https://github.com/MorpheApp/MicroG-RE/releases)** is recommended (legacy microG RE 7.x is still supported for compatibility, but deprecated). In the **v0.3.1** stable release, **one patched APK** automatically supports both, and you can apply the patch entirely on Android.
 
 ### Features
 
 - Supports **[Morphe MicroG 8.0+](https://github.com/MorpheApp/MicroG-RE/releases)** (recommended for new setups and ongoing use). No special settings or patch options are needed—if both are installed, **Morphe MicroG 8.0+ takes priority**.
-- Legacy **microG RE 7.x (deprecated)** remains supported for compatibility. **Once patched with v0.3.0, you won't need to repatch when upgrading from 7.x to 8.0+ later.** Restart Antigravity (Morphe) to switch automatically (a one-time permission prompt for 8.0+ will appear). *If you are upgrading from v0.2.1 or earlier, patch once with v0.3.0 first.*
+- **Morphe MicroG update notifications**: automatically checks for newer Morphe MicroG releases without hardcoded version numbers and prompts in-app to open Morphe MicroG's updater (legacy microG RE 7.x users are never notified).
+- Legacy **microG RE 7.x (deprecated)** remains supported for compatibility. **Once patched with v0.3.0 or later, you won't need to repatch when upgrading from 7.x to 8.0+ later.** Restart Antigravity (Morphe) to switch automatically (a one-time permission prompt for 8.0+ will appear). *If you are upgrading from v0.2.1 or earlier, patch once with the latest release first.*
 - The main screen opens in **under a second**, down from about 6–7 seconds.
 - **Antigravity (Morphe)** installs alongside the original Antigravity app.
 
@@ -78,9 +80,9 @@ We do not distribute the app. Supply your own unmodified standalone APK or a com
 
 Initialization continues in the background for about 5 seconds after launch. The first network request during that time may wait a few seconds and then proceed automatically. Push notifications on Morphe MicroG 8.0+ are still being verified.
 
-### Downloads (v0.3.0)
+### Downloads (v0.3.1)
 
-[Download MPP](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.3.0/antigravity-microg-patches-0.3.0.mpp) · [Release page](https://github.com/ryuya0124/antigravity-microg-patches/releases/tag/v0.3.0) · [Morphe JSON](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.3.0/patches-bundle.json)
+[Download MPP](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.3.1/antigravity-microg-patches-0.3.1.mpp) · [Release page](https://github.com/ryuya0124/antigravity-microg-patches/releases/tag/v0.3.1) · [Morphe JSON](https://github.com/ryuya0124/antigravity-microg-patches/releases/download/v0.3.1/patches-bundle.json)
 
 For manual setup, import the MPP file or copy the **Morphe JSON** link and add it as a patch source. You can also import the MPP file in Morphe Desktop and apply the patch there.
 

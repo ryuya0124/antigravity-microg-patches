@@ -1,5 +1,7 @@
 # Antigravity microG patch testing
 
+[v0.3.1](#v031) covers Morphe MicroG dynamic update notifications (without hardcoded version numbers), legacy microG RE exclusion, unit/DEX checks, and emulator + physical arm64 device verification.
+
 [v0.3.0](#v030) covers automatic selection between Morphe MicroG 8.0+ and legacy microG RE 7.x, account migration, real-account sign-in and cold startup on a physical arm64 Android device, plus build, DEX and ART checks.
 
 [v0.2.1](#v021) covers the Kotlin migration, build checks and cold startup after an in-place update on a physical arm64 Android device.
@@ -15,8 +17,25 @@ For regression tests, keep the original app installed for comparison. For each m
 - **Runtime selection.** At each app start, an `attachBaseContext` hook calls `Accounts.initialize` to detect enabled packages. Morphe MicroG 8.0+ (`app.morphe.android.gms`) takes priority over microG RE 7.x (`app.revanced.android.gms`). `Accounts.rewriteGmsString` redirects GMS strings and content URIs to the selected package at runtime. Switching requires no patch options or repatching.
 - **Manifest and resources.** The patch renames the app and resource table to `com.google.android.apps.antigravity.morphe`, removes split requirements and redirects app-specific authorities and permissions. For both providers, the manifest declares package and signature spoofing metadata, the corresponding `EXTENDED_ACCESS` permission and a package entry in `<queries>`.
 - **Account access.** `MicrogPermissions` prompts once per provider for missing account permissions. `AangBridge` handles the five GoogleAuth calls asynchronously. The private `Picker` activity returns the selected account to the original OneGoogle callback.
+- **Morphe MicroG update notifications.** `MicrogUpdateNotifier` checks Morphe MicroG's official `microg-release.json` feeds (`main` for stable builds; `main` + `dev` for pre-release builds) after a 2.5 s startup delay on a background daemon thread, comparing against the installed `app.morphe.android.gms` version using SemVer. When a newer release exists, it shows a localized in-app dialog that opens Morphe MicroG's built-in updater (`MainSettingsActivity` with `extra_check_update=true`, falling back to GitHub Releases). Legacy microG RE 7.x environments return immediately with zero network requests or UI.
 - **Legacy broadcasts.** When microG RE 7.x is active, `LegacyPushReceiver` and `LegacyPhenotypeReceiver` delegate to the app's original receivers. Broadcast state operations use the manifest receiver's `PendingResult`.
 - **Fast startup.** `RuntimeBoot.startAsync` queues QuickJS initialization first on the existing single-threaded `agy-engine` queue and returns control to the UI. Later requests run in order after initialization. `AangBridge` caches account IDs and batches lookups for missing IDs over a shared connection.
+
+## v0.3.1
+
+Tested on 2026-12-25 with Antigravity `2026.12.18.1048586977` and Morphe MicroG `8.0.0-dev.1` / `8.0.0-dev.2`.
+
+### Morphe MicroG update notifications (unit tests & Android emulator)
+
+| Test | Result |
+| --- | --- |
+| Unit tests (`scripts/TestMicrogUpdateNotifier.kt`) | Passed SemVer ordering, channel selection (`dev -> dev`, `dev -> stable`, `stable -> stable`, ignoring dev on `main`, malformed inputs), 6 h check cache, 24 h prompt cooldown, and version-skip persistence. |
+| Build & DEX checks | `CheckRuntimeDexKt` reported 30 classes and **0 Kotlin runtime references** in `extensions/accounts.bin`. Git tracked 0 `.java` files. |
+| Emulator: Morphe MicroG `8.0.0-dev.1` | Dynamically detected `8.0.0-dev.2` from the remote feed and displayed the `Morphe MicroG update (8.0.0-dev.1 → 8.0.0-dev.2)` dialog. Tapping **Update** launched Morphe MicroG (`app.morphe.android.gms`). |
+| Emulator: Relaunch within 24 h | Prompt cooldown suppressed duplicate dialogs on relaunch. |
+| Emulator: Morphe MicroG `8.0.0-dev.2` (latest) | No update dialog appeared. |
+| Emulator: Legacy microG RE `7.6.2` only | No update dialog appeared and `shared_prefs/morphe_microg_update.xml` was never created (confirmed zero update requests). |
+| Physical arm64 device (in-place update with Morphe MicroG `8.0.0-dev.2`) | Preserved the signed-in session. Cold start `Displayed` in **0.58 s** with 0 crashes, 0 `SERVICE_INVALID` errors, and no false update prompt. |
 
 ## v0.3.0
 

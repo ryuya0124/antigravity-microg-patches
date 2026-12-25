@@ -52,6 +52,10 @@ private fun needsExplanation(activity: Activity?): Boolean =
     activity != null && !activity.isFinishing && !activity.isDestroyed &&
         available(activity) && !preferences(activity).getBoolean(decisionKey(), false) && missingPermissions(activity).size != 0
 
+/** 表示要求がまだフラグメントに反映されていない間も、初回の権限説明を優先する。 */
+internal fun isDialogPendingOrShowing(activity: Activity): Boolean =
+    activity.fragmentManager.findFragmentByTag(TAG) != null || needsExplanation(activity)
+
 /** 有効な MicroG が権限を提供している場合に限り、提供元ごとに初回の選択を促す。 */
 fun onCreate(activity: Activity) {
     // 本体の super.onCreate とフラグメントの復元が済んでから表示する。
