@@ -42,7 +42,8 @@ Tested on 2026-12-27 with the arm64 split set for Antigravity `2026.12.18.104858
 | Test | Result |
 | --- | --- |
 | Android 13 emulator: Light mode cold start + UIAutomator accessibility query | Launched in **413 ms** to Welcome / Sign In. UIAutomator tree dump completed with 0 crashes (`ACTION_SCROLL_IN_DIRECTION` resolved cleanly). |
-| Android 13 emulator: Sign In with Morphe MicroG `8.0.0` | Tapping **Sign In** opened `app.morphe.android.gms/org.microg.gms.auth.login.LoginActivity` (Add Account) with 0 crashes or `SERVICE_INVALID` errors. |
+| Android 13 emulator: Sign In with Morphe MicroG `8.0.0` | Restored a real Google account in Morphe MicroG `8.0.0`. Express Sign-In displayed the account card (**376 ms** cold start); tapping **Continue** issued OAuth2 tokens (`GmsAuthManagerSvc`), completed sign-in, and reached onboarding and the main screen. |
+| Android 13 emulator: Cold relaunch after sign-in | Preserved the signed-in session directly to the main screen in **341 ms** with scrolling, accessibility queries, and 0 crashes or `SERVICE_INVALID` errors. |
 | Android 13 emulator: Dark mode + portrait/landscape rotation | Cold started in **417 ms** and survived rotation and accessibility dumps with 0 crashes or `InflateException` errors. |
 | Physical arm64 device (Android 16 / API 36, in-place update) | Preserved the signed-in session. Cold start `Displayed` in **0.61 s** with 0 crashes or errors. |
 
