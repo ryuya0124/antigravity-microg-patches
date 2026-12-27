@@ -10,7 +10,7 @@ Android 版 Antigravity 用の Morphe パッチです。**[Morphe MicroG 8.0+](h
 
 ### 主な特徴
 
-- **Android 13（API 33）以降** に対応しました（元の Antigravity は Android 14 以降が必須）。Android 14 以降でも従来どおり動作します。
+- **Android 13 以降** に対応しました（元の Antigravity は Android 14 以降が必須）。Android 14 以降でもこれまで通り動作します。
 - **[Morphe MicroG 8.0+](https://github.com/MorpheApp/MicroG-RE/releases)** に対応し、新規導入・通常利用ともに 8.0+ を推奨しています。特別な設定やパッチオプションは不要で、両方がインストールされている場合は **Morphe MicroG 8.0+ を優先**します。
 - **Morphe MicroG の更新通知**に対応しています。新しいバージョンが公開されると自動で検知してアプリ内でお知らせし、そのまま Morphe MicroG の更新画面を開けます（従来の microG RE 7.x をお使いの方には通知されません）。
 - 従来の **microG RE 7.x（非推奨）** にも互換対応しています。**v0.3.0 以降でパッチを適用しておけば、あとから 7.x → 8.0+ へ移行しても再パッチは不要です。** Antigravity (Morphe) を再起動すると自動で切り替わります（初回のみ 8.0+ 用のアカウントアクセス権限確認が表示されます）。※v0.2.1 以前から 8.0+ へ移行する場合は、一度最新版のパッチを適用し直してください。
@@ -19,7 +19,7 @@ Android 版 Antigravity 用の Morphe パッチです。**[Morphe MicroG 8.0+](h
 
 ### 対応環境
 
-- **Android 13（API 33）以降**
+- **Android 13 以降**
 - 通常配布版の **[Morphe MicroG 8.0+](https://github.com/MorpheApp/MicroG-RE/releases)**（`app.morphe.android.gms`）を推奨します。従来の **microG RE 7.x**（`app.revanced.android.gms`）も互換対応していますが**非推奨**です。専用フォークは不要です。
 - Morphe Manager で選べるのは Antigravity **`2026.12.18.1048586977`** のみです。
 - このバージョンなら、`arm64-v8a`（`1000000144`）や `x86_64`（`1000000145`）など、すべての ABI・バージョンコードで単体 APK と分割 APK の両方に対応します。
@@ -56,7 +56,7 @@ This Morphe patch lets you run Antigravity on Android. **[Morphe MicroG 8.0+](ht
 
 ### Features
 
-- **Supports Android 13 (API 33) and later** (the original app requires Android 14+), while keeping full native behavior on Android 14+.
+- **Supports Android 13 and later** (the original app requires Android 14+). Behavior on Android 14+ is unchanged.
 - Supports **[Morphe MicroG 8.0+](https://github.com/MorpheApp/MicroG-RE/releases)** (recommended for new setups and ongoing use). No special settings or patch options are needed—if both are installed, **Morphe MicroG 8.0+ takes priority**.
 - **Morphe MicroG update notifications**: automatically checks for newer Morphe MicroG releases without hardcoded version numbers and prompts in-app to open Morphe MicroG's updater (legacy microG RE 7.x users are never notified).
 - Legacy **microG RE 7.x (deprecated)** remains supported for compatibility. **Once patched with v0.3.0 or later, you won't need to repatch when upgrading from 7.x to 8.0+ later.** Restart Antigravity (Morphe) to switch automatically (a one-time permission prompt for 8.0+ will appear). *If you are upgrading from v0.2.1 or earlier, patch once with the latest release first.*
@@ -65,7 +65,7 @@ This Morphe patch lets you run Antigravity on Android. **[Morphe MicroG 8.0+](ht
 
 ### Requirements
 
-- **Android 13 (API 33) or later**
+- **Android 13 or later**
 - Use a standard release of **[Morphe MicroG 8.0+](https://github.com/MorpheApp/MicroG-RE/releases)** (`app.morphe.android.gms`, recommended). Legacy **microG RE 7.x** (`app.revanced.android.gms`) is still supported for compatibility, but **deprecated**. No custom fork is required.
 - Morphe Manager only lets you select Antigravity **`2026.12.18.1048586977`**.
 - This version supports standalone and split APKs for any ABI and version code, including `arm64-v8a` (`1000000144`) and `x86_64` (`1000000145`).
