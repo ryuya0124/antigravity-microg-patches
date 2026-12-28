@@ -1,3 +1,9 @@
+# [0.4.2](https://github.com/ryuya0124/antigravity-microg-patches/compare/v0.4.1...v0.4.2) (2026-12-28)
+
+### Improvements
+
+* **Antigravity:** Update Morphe MicroG update check and download links to the renamed `morphe-microg` repository.
+
 # [0.4.1](https://github.com/ryuya0124/antigravity-microg-patches/compare/v0.4.0...v0.4.1) (2026-12-28)
 
 ### Improvements

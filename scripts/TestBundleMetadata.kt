@@ -16,7 +16,7 @@ fun main() {
     val bundleFile = File("build/antigravity.mpp")
     check(bundleFile.isFile) { "ビルド済みバンドルが見つかりません: ${bundleFile.path}" }
 
-    val expectedVersion = "0.4.1"
+    val expectedVersion = "0.4.2"
     val expectedSha256 = "618fbe3ba053b7bc58d8b0e9899af7074af6f8a4005b4980d91d8ea842813215"
 
     // 1. MANIFEST.MF の全属性と Patcher-Version 互換性を確認する。
