@@ -1,5 +1,10 @@
 # Antigravity microG patches
 
+[![GitHub stars](https://img.shields.io/github/stars/ryuya0124/antigravity-microg-patches?style=flat-square&color=e0a500)](https://github.com/ryuya0124/antigravity-microg-patches/stargazers)
+[![GitHub release downloads](https://img.shields.io/github/downloads/ryuya0124/antigravity-microg-patches/total?style=flat-square&color=007ec6)](https://github.com/ryuya0124/antigravity-microg-patches/releases)
+[![GitHub release](https://img.shields.io/github/v/release/ryuya0124/antigravity-microg-patches?style=flat-square&color=2da44e)](https://github.com/ryuya0124/antigravity-microg-patches/releases/latest)
+![Android 13+](https://img.shields.io/badge/Android-13%2B-168454?style=flat-square&logo=android&logoColor=white)
+
 [日本語](#日本語) · [English](#english)
 
 [![Morphe Managerに追加 / Add to Morphe Manager](docs/assets/add-to-morphe-manager.svg)](https://morphe.software/add-source?github=ryuya0124/antigravity-microg-patches)
